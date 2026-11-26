@@ -64,6 +64,7 @@ from pyscopegui.core.context import Context
 from pyscopegui.core.decoding import PROTOCOLS
 from pyscopegui.core.maths import Maths
 from pyscopegui.core.measure import Measured, measure_held
+from pyscopegui.core.ranges import OVER
 from pyscopegui.core.session import Session, Unit
 from pyscopegui.core.triggers import PROTOCOL, RUNT, WINDOW
 from pyscopegui.ui import fonts, icons
@@ -177,6 +178,9 @@ COPY_PICTURE_TIP = (
 #: Where the last export went, kept so the next one starts there.
 EXPORT_FOLDER = "export.folder"
 PICK_TIP = "How the channel is set up. Click it to change that in the Instrument pane."
+#: What a channel over its range is marked in, beside how it is set up.
+OVER_COLOUR = QColor("#d04040")
+OVER_MARK = "Over range"
 #: Thirty redraws a second: smooth, and each one is a few thousand points.
 REDRAW_MS = 33
 #: The latest value of each channel is for reading, so it changes more slowly.
@@ -268,6 +272,8 @@ class ChannelList(QTreeWidget):
         self.setRootIsDecorated(False)
         self.setUniformRowHeights(True)
         self._items: dict[str, QTreeWidgetItem] = {}
+        #: How each channel is set up, as it was listed: what its mark goes beside.
+        self._details: dict[str, str] = {}
         #: The channels a bus is decoded from, by id -> the protocol: their
         #: menu says so.
         self.decoded: dict[str, str] = {}
@@ -376,6 +382,7 @@ class ChannelList(QTreeWidget):
         self.clear()
         self._items = {}
         self._called = dict(names)
+        self._details = dict(details or {})
         for key, name in names.items():
             item = QTreeWidgetItem([name, "", "", "", (details or {}).get(key, "")])
             item.setToolTip(DETAIL, PICK_TIP)
@@ -390,6 +397,22 @@ class ChannelList(QTreeWidget):
                 item.setTextAlignment(column, Qt.AlignRight | Qt.AlignVCenter)
             self.addTopLevelItem(item)
             self._items[key] = item
+        self.blockSignals(False)
+
+    def mark_ranges(self, marks: dict[str, tuple[str, str]]) -> None:
+        """Say beside each channel what there is to say of its range: a channel
+        over it is marked, and a smaller range that would do is in its tip."""
+        self.blockSignals(True)
+        for key, item in self._items.items():
+            detail = self._details.get(key, "")
+            kind, text = marks.get(key, ("", ""))
+            if kind == OVER:
+                item.setText(DETAIL, f"{OVER_MARK} · {detail}" if detail else OVER_MARK)
+                item.setForeground(DETAIL, QBrush(OVER_COLOUR))
+            else:
+                item.setText(DETAIL, detail)
+                item.setData(DETAIL, Qt.ForegroundRole, None)
+            item.setToolTip(DETAIL, f"{text}\n\n{PICK_TIP}" if text else PICK_TIP)
         self.blockSignals(False)
 
     def mark_axes(self, axes: dict[str, int]) -> None:
@@ -712,6 +735,9 @@ class ScopeView(QWidget):
         self.channel_list.set_cursors(self.cursor_count())
         self.session.channels_changed.connect(self._rebuild)
         self.session.trigger_changed.connect(self._show_trigger)
+        self.session.ranges_changed.connect(
+            lambda: self.channel_list.mark_ranges(self.session.range_marks)
+        )
         self._rebuild()
         self._show_time()
         self._timer = QTimer(self, interval=REDRAW_MS, timeout=self.redraw)
@@ -795,6 +821,7 @@ class ScopeView(QWidget):
         }
         self.channel_list.makers = self._maths_makers()
         self.channel_list.fill(self._names, drawn, self._hidden, details, set(chosen))
+        self.channel_list.mark_ranges(self.session.range_marks)
         # Cleared with everything else, so put back: left out of the fitting
         # of the axes, or the voltage axis would always stretch to the level.
         while len(self._level_lines) < len(self.session.shown()):

@@ -9,6 +9,29 @@ since the last version, and comes out in the next one.
 
 ## [Unreleased]
 
+### Added
+
+- **Over range**: a PicoScope channel that goes beyond its range is said in the Event Log,
+  once, and marked *Over range* in the plot's channel list until it has been within the range
+  for two seconds. The scope says so with everything it sends.
+- **A finer scale**: when a PicoScope channel's signal would fit a finer scale with room to
+  spare, the Event Log names the finest that would, once, and so does the tip of the
+  channel's settings in the list. The noise of an idle input is not taken for a signal:
+  nothing is said until the signal has spanned a sixteenth of the range for three seconds
+  running.
+
+### Fixed
+
+- A PicoScope 2202, 2204, 2204A, 2205 or 2205A reading blocks triggers on a plain rising or
+  falling edge of a signal small for its range. Its simple trigger went back about a tenth of
+  the range before it triggered again, so a level near the signal's peak never triggered --
+  on a 2204A, a 1.7 V level through a 10x probe at 2 V/div. The edge is now its advanced
+  trigger, which goes back a fiftieth, as the other types already were.
+- A PicoScope 2000 block waited for in **Normal** is shown as triggered. On a rising edge of
+  a slow signal it could be shown as not: the scope's edge comes a reading or two before the
+  level, several samples early when the signal is read fast. **Auto** still looks for the edge
+  where the trigger is, allowing for that.
+
 ## [0.3.4] - 2026-11-19
 
 ### Changed

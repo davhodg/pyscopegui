@@ -40,7 +40,15 @@ import numpy as np
 from PySide6.QtCore import QObject, QThread, Signal
 
 from pyscopegui.backends import probes
-from pyscopegui.backends.base import LOST, Block, Channel, Instrument, Scale, Setting
+from pyscopegui.backends.base import (
+    LOST,
+    Block,
+    Channel,
+    Instrument,
+    Scale,
+    Setting,
+    over_range,
+)
 from pyscopegui.core.acquire import HYSTERESIS
 from pyscopegui.core.traffic import RECEIVED, traced_library, traffic
 from pyscopegui.core.triggers import (
@@ -775,6 +783,9 @@ class Stream:
         #: What the callback copied out during the poll in progress: every
         #: batch of it, in order, since the driver may call it more than once.
         self._arrived: dict[str, list[np.ndarray]] = {}
+        #: The driver's overflow flags of what arrived in this poll: which
+        #: channels went beyond their range.
+        self._over = 0
         #: Samples the driver said it lost, not yet said in the Event Log,
         #: and when that was last said: once in a while, not every poll.
         self._lost = 0
@@ -969,7 +980,15 @@ class Stream:
         trigger, settings = self.trigger, self.settings
         condition = trigger.condition
         plain = condition.kind == EDGE and condition.edge != EITHER and not condition.holdoff
-        if not plain and triggers_itself(condition, trigger.source, settings.keys(), self.model):
+        on = trigger.source in ("A", "B") and settings.enabled.get(trigger.source, False)
+        if plain:
+            # A plain edge too, where there is the advanced trigger: the simple
+            # one goes back about a tenth of the range before it triggers again,
+            # which a signal small for its range never does near its peaks.
+            advanced = on and self.model in ADVANCED_MODELS
+        else:
+            advanced = triggers_itself(condition, trigger.source, settings.keys(), self.model)
+        if advanced:
             self._set_advanced()
             self._run_block()
             return
@@ -1066,9 +1085,13 @@ class Stream:
                 condition.compare, PW_GREATER_THAN
             )
             pulse = (timed, ADV_RISING if high else ADV_FALLING, shortest, longest, kind)
-        else:
+        elif condition.edge == EITHER:
             index = threshold(source, trigger.level, trigger.level, LEVEL_MODE)
             directions[index] = ADV_EITHER
+        else:
+            # A plain edge, with a hysteresis of a fiftieth of the range.
+            index = threshold(source, trigger.level, trigger.level, LEVEL_MODE)
+            directions[index] = ADV_RISING if trigger.rising else ADV_FALLING
         library, handle = self._library, self._handle
         listed = (AdvProperties * len(properties))(*properties)
         done = (
@@ -1158,7 +1181,8 @@ class Stream:
                 continue
             data[key] = np.ctypeslib.as_array(buffer)[:count]
             scales[key] = Scale(settings.volts(key) / MAX_VALUE)
-        block = Block(0, self._block_rate, data, sweep=True, scales=scales)
+        over = over_range(overflow.value, data)
+        block = Block(0, self._block_rate, data, sweep=True, scales=scales, over=over)
         trigger = self.trigger
         condition = trigger.condition
         pattern = self._advanced and condition.kind == PATTERN
@@ -1168,14 +1192,21 @@ class Stream:
         at = min(round(trigger.position * samples), count - 1)
         # Looked at in volts, which only the channels triggered on are worked out in.
         looked_at = {key: block.values(key) for key in keys}
-        if self._advanced:
+        plain = condition.kind == EDGE and condition.edge != EITHER and not condition.holdoff
+        if self._advanced and not plain:
             # Waited for in Normal; in Auto, there if it is found where it should be.
             margin = HYSTERESIS * settings.volts(keys[0])
             triggered = not trigger.auto or met_near(
                 condition, looked_at, keys, at, trigger.level, margin, self._block_rate
             )
         else:
-            triggered = crossed(looked_at[trigger.source], at, trigger.level, trigger.rising)
+            # As above. The scope's edge comes a reading or two before the
+            # level itself, which on a slow signal read fast is more than a few
+            # samples: hence the margin.
+            margin = HYSTERESIS * settings.volts(trigger.source)
+            triggered = not trigger.auto or crossed(
+                looked_at[trigger.source], at, trigger.level, trigger.rising, margin
+            )
         return replace(block, trigger=at, triggered=triggered)
 
     def _take_up(self, wanted: Settings) -> None:
@@ -1241,11 +1272,12 @@ class Stream:
         self._generating = bool(done) and not off
 
     # --- reading ---------------------------------------------------------------------------
-    def _on_values(self, buffers, _overflow, _triggered_at, _triggered, _auto_stop, count) -> None:
+    def _on_values(self, buffers, overflow, _triggered_at, _triggered, _auto_stop, count) -> None:
         """Called by the driver from inside ``poll``. Copies, and nothing else:
         the buffers are the driver's and are reused as soon as this returns."""
         if count == 0:
             return
+        self._over |= overflow
         # For the traffic pane: how the samples arrive, batch by batch.
         traffic.note("PicoScope", RECEIVED, f"{count:,} samples")
         # Unaggregated, the highest and the lowest are the same sample, so
@@ -1265,7 +1297,7 @@ class Stream:
         wanted, self.wanted = self.wanted, None
         if wanted is not None:
             self._take_up(wanted)
-        self._arrived = {}
+        self._arrived, self._over = {}, 0
         self._library.ps2000_get_streaming_last_values(self._handle, self._callback)
         if not self._arrived:
             return None
@@ -1282,7 +1314,14 @@ class Stream:
             data[key] = raw[:count]
             scales[key] = Scale(self.settings.volts(key) / MAX_VALUE)
             lost = max(lost, int(np.count_nonzero(data[key] == LOST_DATA)))
-        block = Block(self._sent, self.settings.rate, data, after_pause=self._paused, scales=scales)
+        block = Block(
+            self._sent,
+            self.settings.rate,
+            data,
+            after_pause=self._paused,
+            scales=scales,
+            over=over_range(self._over, data),
+        )
         self._paused = False
         self._sent += count
         self._check_lost(lost)
@@ -1361,8 +1400,9 @@ class Stream:
         self._handle = 0
 
 
-def crossed(samples: np.ndarray, at: int, level: float, rising: bool) -> bool:
-    """Whether the signal goes through the level at this sample, the way asked for.
+def crossed(samples: np.ndarray, at: int, level: float, rising: bool, margin: float = 0.0) -> bool:
+    """Whether the signal goes through the level at this sample, the way asked
+    for, to within the margin.
 
     The driver does not say whether a block was triggered or taken because
     nothing came, so the samples either side of where the trigger should be
@@ -1373,8 +1413,10 @@ def crossed(samples: np.ndarray, at: int, level: float, rising: bool) -> bool:
     if not len(before) or not len(after):
         return False
     if rising:
-        return bool(before.min() <= level <= after.max()) and bool(before.min() < after.max())
-    return bool(after.min() <= level <= before.max()) and bool(after.min() < before.max())
+        low, high = before.min(), after.max()
+    else:
+        low, high = after.min(), before.max()
+    return bool(low <= level + margin and high >= level - margin and low < high)
 
 
 def replace_setup(wanted: Settings, before: Settings) -> Settings:
@@ -1584,6 +1626,25 @@ class PicoScope2000(Instrument):
 
     def settings_offered(self) -> tuple[Setting, ...]:
         return settings_for(self._model)
+
+    def _ranges_offered(self) -> tuple[str, ...]:
+        """The ranges this scope has, where they are known; every one if not."""
+        return MODELS.get(self._model or "", Model()).ranges or tuple(RANGES)
+
+    def finer(self, key: str) -> list[tuple[str, float]]:
+        settings = self.settings
+        if key not in settings.ranges:
+            return []
+        now = RANGES[settings.ranges[key]][1]
+        smaller = [name for name in self._ranges_offered() if RANGES[name][1] < now]
+        probe = settings.probe[key]
+        return [
+            (
+                probes.per_division(SCALES[name] * probe.gain, probe.unit),
+                RANGES[name][1] * probe.gain,
+            )
+            for name in sorted(smaller, key=lambda each: -RANGES[each][1])
+        ]
 
     @property
     def sweeps(self) -> bool:

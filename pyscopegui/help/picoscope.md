@@ -147,10 +147,15 @@ triggered only when what was waited for is where the trigger is in it: the drive
 say whether it triggered or gave up waiting.
 
 **Choose a range the signal fills** for the most dependable trigger. The scope triggers on
-its own readings, with a fiftieth of the range to go back past before it triggers again, so
-a signal that spans much of the range gives it the most to work with: a 0.3 V signal
-triggers cleanly on the ±200 mV range. A trigger level beyond the range is taken as the top
-or the bottom of it.
+its own readings, and after each trigger the signal has to go back past the level by a share
+of the range before it triggers again. pyscopegui asks for a fiftieth, so a signal that spans
+much of the range gives the scope the most to work with: a 0.3 V signal triggers cleanly on
+the ±200 mV range. A trigger level beyond the range is taken as the top or the bottom of it.
+
+The 2202 to 2205A are given even a plain rising or falling edge through the advanced
+trigger, which takes that fiftieth. The 2203 has only its simple trigger, which goes back
+about a tenth of the range: for a rising edge near the bottom of a small signal, or a falling
+edge near its top, choose a smaller range or a level nearer the middle of the signal.
 
 ## Settings
 

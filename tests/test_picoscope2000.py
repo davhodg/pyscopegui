@@ -19,6 +19,9 @@ from pyscopegui import backends
 from pyscopegui.backends import picoscope2000 as pico
 from pyscopegui.backends.base import Block
 
+#: A scope with the simple trigger only, which every scope has: the 2203.
+SIMPLE_ONLY = {pico.INFO_VARIANT: b"2203"}
+
 
 class FakeLibrary:
     """Pico's ps2000 library, as far as the back end uses it."""
@@ -43,6 +46,8 @@ class FakeLibrary:
         self.slowest = 19
         self.block_wave = lambda n: np.where(np.arange(n) < n // 2, -16000, 16000)
         self.overrun = False
+        #: The overflow flags it gives with what it reads: bit nought for A.
+        self.overflow = 0
         #: Whether it is still plugged in, as asking it says.
         self.present = True
 
@@ -88,6 +93,7 @@ class FakeLibrary:
 
     def ps2000SetAdvTriggerChannelProperties(self, handle, properties, count, auto_ms):
         each = tuple((p.major, p.minor, p.channel, p.mode) for p in properties)
+        self.hysteresis = [p.hysteresis for p in properties]
         self.calls.append(("adv properties", each, auto_ms))
         return 1
 
@@ -125,6 +131,7 @@ class FakeLibrary:
         for buffer in (a, b):
             if buffer is not None:
                 np.ctypeslib.as_array(buffer)[:] = self.block_wave(samples)
+        overflow._obj.value = self.overflow
         return samples
 
     def ps2000_run_streaming_ns(self, handle, interval, units, most, auto_stop, per, overview):
@@ -148,7 +155,7 @@ class FakeLibrary:
         buffers = (ctypes.POINTER(ctypes.c_int16) * 4)(
             pointer(a), pointer(a), pointer(b), pointer(b)
         )
-        callback(buffers, 0, 0, 0, 0, count)
+        callback(buffers, self.overflow, 0, 0, 0, count)
         return 1
 
     def ps2000_overview_buffer_status(self, handle, overrun):
@@ -622,7 +629,7 @@ def test_a_second_run_does_not_open_the_scope_again():
 
 def test_what_was_asked_for_after_a_start_was_is_not_lost_when_the_start_happens(app, monkeypatch):
     """The start is done on the scope's thread, a moment after it was asked for."""
-    library = FakeLibrary()
+    library = FakeLibrary(info=SIMPLE_ONLY)
     monkeypatch.setattr(pico, "load_library", lambda: library)
     instrument = backends.create("picoscope2000", None, {"mode": "block"})
     instrument.set_trigger("A", 0.0, True, 0.5, auto=False)
@@ -726,7 +733,7 @@ def test_a_block_longer_than_the_scope_can_take_is_its_longest_and_says_so():
 
 
 def test_the_first_poll_asks_for_a_block_and_the_next_brings_it_in():
-    library = FakeLibrary()
+    library = FakeLibrary(info=SIMPLE_ONLY)
     reading = blocks(library, trigger=pico.Trigger("A", 0.0, True, 0.5, auto=False))
     library.calls.clear()
     assert reading.poll() is None
@@ -756,7 +763,7 @@ def test_a_block_that_is_not_in_yet_is_waited_for():
 
 
 def test_the_trigger_is_given_in_counts_of_the_range_the_channel_is_on():
-    library = FakeLibrary()
+    library = FakeLibrary(info=SIMPLE_ONLY)
     reading = blocks(
         library,
         {"range_b": "2V"},
@@ -770,11 +777,11 @@ def test_the_trigger_is_given_in_counts_of_the_range_the_channel_is_on():
 
 
 def test_normal_waits_for_ever_and_auto_gives_up_after_a_while():
-    library = FakeLibrary()
+    library = FakeLibrary(info=SIMPLE_ONLY)
     waiting = blocks(library, trigger=pico.Trigger("A", auto=False))
     waiting.poll()
     assert library.calls[-2][-1] == 0, "nought is for ever"
-    library = FakeLibrary()
+    library = FakeLibrary(info=SIMPLE_ONLY)
     giving_up = blocks(library, {"block_ms": 200.0}, pico.Trigger("A", auto=True))
     giving_up.poll()
     assert library.calls[-2][-1] == 400, "twice the block's length, when that is longer"
@@ -808,7 +815,7 @@ def test_a_block_taken_because_nothing_came_is_not_called_triggered():
 
 def test_a_new_trigger_gives_up_the_block_being_waited_for():
     """In Normal it would otherwise be waited for for ever, with the old level."""
-    library = FakeLibrary()
+    library = FakeLibrary(info=SIMPLE_ONLY)
     reading = blocks(library, trigger=pico.Trigger("A", level=4.0, auto=False))
     library.ready = 0
     reading.poll()
@@ -823,7 +830,7 @@ def test_a_new_trigger_gives_up_the_block_being_waited_for():
 
 
 def test_a_range_change_between_blocks_is_taken_up_without_opening_again():
-    library = FakeLibrary()
+    library = FakeLibrary(info=SIMPLE_ONLY)
     reading = blocks(library, {"range_a": "5V"}, pico.Trigger("A", level=1.0))
     reading.poll()
     library.calls.clear()
@@ -927,7 +934,7 @@ def test_a_probe_multiplies_what_is_read_and_divides_the_trigger_level():
     assert block.values("B")[0] == pytest.approx(2.5, rel=1e-3)
     assert reading.settings.volts("A") == 50.0 and reading.settings.scale("A") == 10.0
     reading.close()
-    library = FakeLibrary()
+    library = FakeLibrary(info=SIMPLE_ONLY)
     reading = blocks(
         library, {"scale_a": 10.0, "probe_a": 10}, pico.Trigger("A", level=25.0, auto=False)
     )
@@ -1356,9 +1363,8 @@ def test_a_pulse_is_timed_from_one_edge_and_triggered_at_the_other():
     reading.wanted_trigger = pico.Trigger("A", 0.5, True, 0.5, False)
     reading.poll()
     kinds = [call[0] for call in library.calls]
-    assert kinds == ["stop", "adv conditions", "pulse width", "trigger", "block"], (
-        "the advanced trigger cleared for the simple one"
-    )
+    assert "trigger" not in kinds, "a plain edge is the advanced trigger too"
+    assert ("pulse width", None) in library.calls, "with no pulse to time"
 
 
 def test_a_pattern_of_both_channels():
@@ -1409,3 +1415,96 @@ def test_the_instrument_says_what_it_can_wait_for_once_it_knows_the_model(app, m
     assert instrument.triggers_itself(Condition(PATTERN), None), "its channels still to be chosen"
     instrument.set_trigger("A", 0.0, True, 0.5, False, Condition(WINDOW))
     assert instrument._trigger.condition == Condition(WINDOW)
+
+
+def test_a_plain_edge_is_the_advanced_trigger_where_there_is_one():
+    """The simple trigger goes back about a tenth of the range before it
+    triggers again, so a signal small for its range was never triggered on
+    near its peaks: the advanced one is told a fiftieth."""
+    for rising, way in ((True, pico.ADV_RISING), (False, pico.ADV_FALLING)):
+        library = FakeLibrary()
+        trigger = pico.Trigger("A", 1.0, rising, 0.5, False)
+        reading = blocks(library, None, trigger)
+        reading.poll()
+        kinds = [call[0] for call in library.calls]
+        assert "trigger" not in kinds or ("trigger", pico.NO_TRIGGER) in library.calls
+        assert ("adv directions", way, *NONE5[1:]) in library.calls
+        level = counts(1.0)
+        assert ("adv properties", ((level, level, 0, pico.LEVEL_MODE),), 0) in library.calls
+        hysteresis = library.hysteresis[-1]
+        assert hysteresis == round(pico.HYSTERESIS * pico.MAX_VALUE)
+        assert reading.poll().triggered, "in Normal the scope waited for it"
+
+
+def test_in_auto_a_block_is_triggered_if_the_edge_is_where_the_trigger_is():
+    for rising in (True, False):
+        library = FakeLibrary()
+        reading = blocks(library, None, pico.Trigger("A", 1.0, rising, 0.5, True))
+        reading.poll()
+        assert reading.poll().triggered == rising, "a step up through nought at the middle"
+
+
+def test_an_edge_a_reading_or_two_early_still_crossed_the_level():
+    """The scope's rising edge fires about one and a half of its 256 steps
+    below the level: on a slow signal read fast, several samples before it."""
+    ramp = np.linspace(-1.0, 1.0, 201)  # 10 mV a sample, through nought at 100
+    early = 85  # the scope's trigger, at -0.15 V
+    assert not pico.crossed(ramp, early, 0.0, True)
+    assert pico.crossed(ramp, early, 0.0, True, margin=0.2)
+    assert not pico.crossed(ramp, early, 0.0, False, margin=0.2), "not a falling edge"
+    assert pico.crossed(ramp[::-1], 115, 0.0, False, margin=0.2)
+
+
+def test_a_plain_edge_is_the_simple_trigger_without_the_advanced_one():
+    library = FakeLibrary(info=SIMPLE_ONLY)
+    reading = blocks(library, None, pico.Trigger("A", 0.0, True, 0.5, False))
+    reading.poll()
+    assert ("trigger", pico.CHANNEL_A, 0, pico.RISING, -50, 0) in library.calls
+    assert not any(call[0].startswith("adv") for call in library.calls)
+
+
+def test_with_no_trigger_the_advanced_one_is_cleared():
+    library = FakeLibrary()
+    reading = blocks(library, None, pico.Trigger("A", 0.0, True, 0.5, False))
+    reading.poll()
+    reading.poll()
+    library.calls.clear()
+    reading.wanted_trigger = pico.Trigger(None)
+    reading.poll()
+    assert ("adv conditions", None) in library.calls
+    assert ("trigger", pico.NO_TRIGGER) in library.calls
+
+
+# --- over range ------------------------------------------------------------------------------
+def test_the_channels_the_driver_says_went_over_their_range_are_on_the_block():
+    library = FakeLibrary()
+    library.overflow = 0b01
+    library.waiting += [([100] * 10, [200] * 10)]
+    reading = stream(library)
+    reading.open()
+    reading.start()
+    assert reading.poll().over == {"A"}
+    library.overflow = 0
+    library.waiting += [([100] * 10, [200] * 10)]
+    assert reading.poll().over == frozenset()
+
+
+def test_a_block_says_which_channels_went_over_their_range():
+    library = FakeLibrary()
+    library.overflow = 0b11
+    reading = blocks(library, trigger=pico.Trigger(None))
+    reading.poll()
+    assert reading.poll().over == {"A", "B"}
+
+
+def test_the_next_finer_scale_is_one_the_model_has():
+    instrument = pico.PicoScope2000(None, {"scale_a": 1.0})  # ±5 V
+    instrument._model = "2204A"
+    scales = instrument.finer("A")
+    assert scales[0] == ("500 mV/div", 2.0) and scales[-1] == ("10 mV/div", 0.05)
+    assert len(scales) == 6, "±2 V down to ±50 mV, the 2204A's smallest"
+    instrument.set("probe_a", 10)
+    instrument.set("scale_a", 10.0)  # ±5 V at the scope, ±50 V at the tip
+    assert instrument.finer("A")[0] == ("5 V/div", 20.0)
+    instrument.set("scale_a", 0.1)  # ±50 mV at the scope
+    assert instrument.finer("A") == []

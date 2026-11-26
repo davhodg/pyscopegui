@@ -34,7 +34,7 @@ from pathlib import Path
 import numpy as np
 
 from pyscopegui.backends import picoscope2000 as pico
-from pyscopegui.backends.base import DIGITAL, LOST, Block, Channel, Scale, Setting
+from pyscopegui.backends.base import DIGITAL, LOST, Block, Channel, Scale, Setting, over_range
 from pyscopegui.backends.picoscope2000 import (
     BLOCKS,
     RANGES,
@@ -648,6 +648,9 @@ class Stream(pico.Stream):
         self._buffers: dict[int, ctypes.Array] = {}
         #: What the callback copied out during the poll in progress.
         self._arrived: dict[int, list[np.ndarray]] = {}
+        #: The driver's overflow flags of what arrived in this poll: which
+        #: channels went beyond their range.
+        self._over = 0
         self._callback = StreamingReady(self._on_values)
         #: The rate it is really streaming at, which the driver may round.
         self._rate = settings.rate
@@ -1182,7 +1185,15 @@ class Stream(pico.Stream):
         data, scales, bits = self._as_sent(
             {code: np.ctypeslib.as_array(buffer)[: count.value] for code, buffer in buffers.items()}
         )
-        block = Block(0, self._block_rate, data, sweep=True, scales=scales, bits=bits)
+        block = Block(
+            0,
+            self._block_rate,
+            data,
+            sweep=True,
+            scales=scales,
+            bits=bits,
+            over=over_range(overflow.value, scales),
+        )
         trigger = self.trigger
         pattern = self._advanced and trigger.condition.kind == PATTERN
         keys = [key for key, _level in trigger.condition.pattern] if pattern else [trigger.source]
@@ -1293,12 +1304,13 @@ class Stream(pico.Stream):
 
     # --- reading ---------------------------------------------------------------------------
     def _on_values(
-        self, _handle, count, start, _overflow, _triggered_at, _triggered, _auto_stop, _parameter
+        self, _handle, count, start, overflow, _triggered_at, _triggered, _auto_stop, _parameter
     ) -> None:
         """Called by the driver from inside ``poll``. Copies, and nothing else:
         the buffers are filled again as soon as this returns."""
         if count <= 0:
             return
+        self._over |= overflow
         for code, buffer in self._buffers.items():
             values = np.ctypeslib.as_array(buffer)[start : start + count].copy()
             self._arrived.setdefault(code, []).append(values)
@@ -1311,7 +1323,7 @@ class Stream(pico.Stream):
         wanted, self.wanted = self.wanted, None
         if wanted is not None:
             self._take_up(wanted)
-        self._arrived = {}
+        self._arrived, self._over = {}, 0
         status = self._library.ps2000aGetStreamingLatestValues(self._handle, self._callback, None)
         if status in GONE:
             raise ScopeError("The scope stopped answering: it may have been unplugged.")
@@ -1330,7 +1342,13 @@ class Stream(pico.Stream):
         count = min(len(values) for values in raw.values())
         data, scales, bits = self._as_sent({code: values[:count] for code, values in raw.items()})
         block = Block(
-            self._sent, self._rate, data, after_pause=self._paused, scales=scales, bits=bits
+            self._sent,
+            self._rate,
+            data,
+            after_pause=self._paused,
+            scales=scales,
+            bits=bits,
+            over=over_range(self._over, scales),
         )
         self._paused = False
         self._sent += count
@@ -1391,6 +1409,9 @@ class PicoScope2000A(pico.PicoScope2000):
             # Its channels are still to be chosen, and it can do some.
             return not condition.held and not condition.holdoff and not condition.counted
         return triggers_itself(condition, source, settings.keys(), settings.digital_keys())
+
+    def _ranges_offered(self) -> tuple[str, ...]:
+        return self._ranges or tuple(RANGES)
 
     def settings_offered(self) -> tuple[Setting, ...]:
         if self._model is None:

@@ -51,6 +51,7 @@ from pyscopegui.core.context import Context
 from pyscopegui.core.events import PROBLEMS, EventLog, with_time
 from pyscopegui.core.excepthook import ExceptionLogger
 from pyscopegui.core.maths import Maths
+from pyscopegui.core.ranges import CHANGED, FINER, OVER, WITHIN, Change
 from pyscopegui.core.session import Session, Unit
 from pyscopegui.core.sharing import Sharer
 from pyscopegui.ui import clear_menu, column_widths, event_colours, icons, messages, theme
@@ -1131,6 +1132,57 @@ class MainWindow(QMainWindow):
         unit.clock.saw(block)
         unit.capture.add(block)
         unit.acquisition.examine(block)
+        if unit.instrument is not None:
+            channels = {
+                key: record.channel
+                for key, record in unit.capture.records.items()
+                if key in block.data
+            }
+            changes = unit.ranges.examine(block, channels, unit.instrument.finer)
+            if changes:
+                self._on_ranges(unit, channels, changes)
+
+    def _on_ranges(self, unit: Unit, channels: dict, changes: list[Change]) -> None:
+        """Say what there is to say of a channel's range, in the Event Log and
+        beside the channel in the plot's list."""
+        title = backends.title(unit.name)
+        for change in changes:
+            channel = channels[change.key]
+            name = self.session.name_of(unit, channel, whose=False)
+            volts = change.full_scale
+            span = (
+                f"±{volts * 1000:g} m{channel.unit}" if volts < 1 else f"±{volts:g} {channel.unit}"
+            )
+            mark = unit.id(change.key)
+            if change.kind == OVER:
+                text = (
+                    f"{name} is over its {span} range: what is beyond it is cut off. "
+                    "A bigger scale reads all of it."
+                )
+                self.events.warning(f"{title}: {text}")
+                self.session.range_marks[mark] = (OVER, text)
+            elif change.kind == WITHIN:
+                self.events.information(f"{title}: {name} is within its {span} range again.")
+                self.session.range_marks.pop(mark, None)
+            elif change.kind == FINER:
+                text = (
+                    f"{name} reaches {change.share:.0%} of its {span} range: "
+                    f"{change.scale} would read it in finer steps."
+                )
+                self.events.information(f"{title}: {text}")
+                self.session.range_marks[mark] = (FINER, text)
+            elif change.kind == CHANGED and self.session.range_marks.get(mark, ("",))[0] == FINER:
+                del self.session.range_marks[mark]
+        self.session.ranges_changed.emit()
+
+    def _forget_ranges(self, unit: Unit) -> None:
+        """A run starting, or the instrument gone: nothing said of its ranges stands."""
+        unit.ranges.forget()
+        prefix = unit.id("")
+        marks = self.session.range_marks
+        for mark in [m for m in marks if m.startswith(prefix)]:
+            del marks[mark]
+        self.session.ranges_changed.emit()
 
     def _on_channels_changed(self, unit: Unit, instrument: Instrument) -> None:
         """An instrument's channels are not the ones there were. One that sends
@@ -1468,6 +1520,7 @@ class MainWindow(QMainWindow):
         if running and quiet:
             pass
         elif running:
+            self._forget_ranges(unit)
             count = len(instrument.channels())
             channels = f"{count} channel" if count == 1 else f"{count} channels"
             if instrument.sweeps:

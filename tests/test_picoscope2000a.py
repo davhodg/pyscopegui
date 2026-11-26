@@ -185,6 +185,7 @@ class FakeLibrary:
         for source, (buffer, length) in self.buffers.items():
             wave = self.port_wave if source >= pico.DIGITAL_PORT0 else self.block_wave
             np.ctypeslib.as_array(buffer)[:] = wave(length)
+        overflow._obj.value = getattr(self, "overflow", 0)
         return pico.OK
 
     def ps2000aRunStreaming(
@@ -206,7 +207,7 @@ class FakeLibrary:
         for source, samples in arrived.items():
             buffer, _length = self.buffers[source]
             np.ctypeslib.as_array(buffer)[self.at : self.at + count] = samples
-        callback(1, count, self.at, 0, 0, 0, 0, None)
+        callback(1, count, self.at, getattr(self, "overflow", 0), 0, 0, 0, None)
         self.at += count
         return pico.OK
 
@@ -1246,3 +1247,34 @@ def test_diagnostics_say_the_driver_and_how_the_stream_is_keeping_up(app, monkey
     assert "the driver's room 1,000,000 samples a channel" in said
     assert "waiting to be taken in by the window" in said
     instrument.close()
+
+
+# --- over range ------------------------------------------------------------------------------
+def test_the_channels_the_driver_says_went_over_their_range_are_on_the_block():
+    library = FakeLibrary(b"2406B")
+    reading = started(library, {"enabled_d": True})
+    library.overflow = 0b1001  # A and D
+    library.waiting.append({0: [32512], 1: [0], 3: [32512]})
+    assert reading.poll().over == {"A", "D"}
+    library.overflow = 0
+    library.waiting.append({0: [0], 1: [0], 3: [0]})
+    assert reading.poll().over == frozenset()
+
+
+def test_a_block_says_which_channels_went_over_their_range():
+    library = FakeLibrary()
+    library.overflow = 0b10
+    reading = blocks(library, trigger=pico.pico.Trigger(None))
+    reading.poll()
+    assert reading.poll().over == {"B"}
+
+
+def test_the_next_finer_scale_is_from_what_the_scope_said_it_has():
+    instrument = pico.PicoScope2000A(None, {})
+    instrument._ranges = ("1V", "2V", "5V", "10V")
+    # 10 V/div through 10x is the ±5 V range at the scope; the next it has is
+    # ±2 V, which is 5 V/div and ±20 V at the tip.
+    instrument.settings = instrument._make_settings({"scale_a": 10.0, "probe_a": 10})
+    assert instrument.finer("A") == [("5 V/div", 20.0), ("2 V/div", 10.0)]
+    instrument.settings = instrument._make_settings({"scale_a": 0.2})  # ±1 V
+    assert instrument.finer("A") == [], "the smallest it has"

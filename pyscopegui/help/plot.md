@@ -58,6 +58,28 @@ in the colour its trace is drawn in. With a [cursor](#cursors) on the plot there
 column for what each channel read there; with none there is no such column, and the list is
 narrower so that the plot has the room.
 
+### Over range, and a finer scale
+
+A channel whose signal goes beyond its range is read as the top or the bottom of it, so the
+trace is flat where the signal is cut off. When the scope says a channel has gone over --
+a PicoScope says so with everything it sends -- the [Event Log](event-log.md) says so once,
+and **Over range**, in red, is put before how the channel is set up in the list. It goes once
+the channel has been within its range for two seconds, and the Event Log says that too. A
+bigger scale reads all of the signal.
+
+A scale much bigger than the signal reads it in coarse steps: an 8-bit scope has 256 from
+the bottom of its range to the top, so a signal that reaches a fifth of the range is read in
+about fifty. When a finer scale would hold the signal with room to spare, the Event Log
+names the finest that would, and so does the tip of how the channel is set up in the list:
+*A reaches 11% of its ±10 V range: 500 mV/div would read it in finer steps.* It is said once
+for each scale, and the scale is never changed for you.
+
+Only a signal is a reason for a finer scale, and not the noise of an input with nothing on
+it, which a finer scale only shows larger. So nothing is said until the channel has spanned
+a sixteenth of its range or more in each of three seconds running -- noise spans a few of
+the 256 steps -- and nothing while it is over its range. Both are for the PicoScopes, which
+have a list of ranges to choose from and say when a channel is over one.
+
 ### Names
 
 **Right-click a channel** in the list and choose **Rename...** to give it a name of its own:

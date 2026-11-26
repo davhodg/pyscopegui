@@ -18,6 +18,7 @@ from pyscopegui.backends.base import Channel, Instrument
 from pyscopegui.core.acquire import Acquisition
 from pyscopegui.core.capture import HISTORY_S, Capture, Record
 from pyscopegui.core.clock import SampleClock
+from pyscopegui.core.ranges import RangeWatch
 
 
 class Unit:
@@ -35,6 +36,8 @@ class Unit:
         #: When its samples were taken, on the computer's clock: for showing
         #: it at the same moment as another instrument's trigger.
         self.clock = SampleClock()
+        #: Whether each channel's range suits what it reads.
+        self.ranges = RangeWatch()
         self.instrument: Instrument | None = None
         #: Open, or being opened: an instrument can take seconds to say it is.
         self.wanted_open = False
@@ -73,6 +76,8 @@ class Session(QObject):
     channels_changed = Signal()
     #: A trigger's settings, or what an instrument is doing, changed.
     trigger_changed = Signal()
+    #: A channel went over its range, or came back, or could use a smaller one.
+    ranges_changed = Signal()
 
     def __init__(self, history_s: float = HISTORY_S, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -83,6 +88,9 @@ class Session(QObject):
         self.lead: str | None = None
         #: A channel's id -> the name it was given: "5V rail" for a Rigol's CH1.
         self.labels: dict[str, str] = {}
+        #: A channel's id -> what is to be said of its range beside it: (OVER or
+        #: FINER, the words). Only channels with something to say are here.
+        self.range_marks: dict[str, tuple[str, str]] = {}
 
     @classmethod
     def of(cls, capture: Capture, acquisition: Acquisition | None = None) -> Session:
@@ -94,6 +102,7 @@ class Session(QObject):
         unit.acquisition = acquisition or Acquisition(capture, parent=capture.parent())
         unit.instrument, unit.wanted_open, unit.restarting = None, False, False
         unit.doing = ""
+        unit.ranges = RangeWatch()
         session._take(unit)
         return session
 

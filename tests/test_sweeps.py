@@ -143,7 +143,9 @@ def test_what_the_trigger_toolbar_says_is_what_the_scope_is_told(scope_window, a
     choose_source(window, "B")
     window.trigger_bar.level.setValue(2.5)
     window.set_mode("normal")
-    told = ("trigger", pico.CHANNEL_B, round(pico.MAX_VALUE / 2), pico.RISING, -50, 0)
+    # A 2204A, which is given a plain edge as its advanced trigger.
+    half = round(pico.MAX_VALUE / 2)
+    told = ("adv properties", ((half, half, 1, pico.LEVEL_MODE),), 0)
     wait_for(app, lambda: told in window.library.calls)
 
 
@@ -154,7 +156,9 @@ def test_auto_tells_the_scope_to_give_up_waiting_and_says_when_it_did(scope_wind
     choose_source(window, "A")
     window.set_mode("auto")
     wait_for(app, lambda: window.acquisition.sweep is not None)
-    assert any(c[0] == "trigger" and c[-1] >= pico.AUTO_TRIGGER_MS for c in window.library.calls)
+    # Told how long to wait: a 2204A is given a plain edge as its advanced trigger.
+    waits = [c[-1] for c in window.library.calls if c[0] in ("trigger", "adv properties")]
+    assert any(wait >= pico.AUTO_TRIGGER_MS for wait in waits)
     window.scope.redraw()
     assert window.scope.state.text() == FREE
 

@@ -185,6 +185,9 @@ class Block:
     #: knows it exactly -- pycangui's signals come with their times -- rather
     #: than its being worked out from when blocks arrive. None where it does not.
     zero: float | None = None
+    #: The channels the instrument said went beyond their range in this block:
+    #: what they read there is cut off at the top or the bottom of it.
+    over: frozenset[str] = frozenset()
 
     def __len__(self) -> int:
         return len(next(iter(self.data.values()), ()))
@@ -208,6 +211,14 @@ class Block:
         wanted = [k for k in self.data if k not in ports] + [*self.bits] if keys is None else keys
         data = {key: self.values(key) for key in wanted if key in self.data or key in self.bits}
         return replace(self, data=data, scales={}, bits={})
+
+
+def over_range(flags: int, keys: Iterable[str]) -> frozenset[str]:
+    """The channels a driver's overflow flags name, of these: bit nought for A,
+    one for B, and so on, as Pico's drivers give them."""
+    return frozenset(
+        key for key in keys if len(key) == 1 and "A" <= key <= "Z" and flags >> (ord(key) - 65) & 1
+    )
 
 
 def unpacked(port: np.ndarray, bit: int) -> np.ndarray:
@@ -322,6 +333,13 @@ class Instrument(QObject):
         """What Help > Diagnostics says of it beyond what every instrument has:
         its library, what it said it is, how it is keeping up. Lines of text;
         nothing, for one with nothing more to say."""
+        return []
+
+    def finer(self, key: str) -> list[tuple[str, float]]:
+        """The scales finer than an analog channel's, as it is set up now,
+        nearest first: what each is called -- "200 mV/div" -- and the most it
+        reads either side of the middle there. Nothing for the finest, or for
+        one that has no list of ranges to step through."""
         return []
 
     def triggers_itself(self, condition: Condition, source: str | None) -> bool:
