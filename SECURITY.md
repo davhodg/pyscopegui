@@ -22,6 +22,5 @@ is the fix.
 
 A way for someone else to run code, read or write files, or go online through pyscopegui
 without your say: from a file meant to be data (`settings.json`, `layout.json`, a CSV or a page
-of the manual), from another user on the same computer, or by a maker's library loaded from
-somewhere other than where its installer puts it or the path in `PYSCOPEGUI_PS2000` or
-`PYSCOPEGUI_PS2000A`.
+of the manual), from another user on the same computer, or by an instrument maker's library
+loaded from somewhere pyscopegui does not mean to look.

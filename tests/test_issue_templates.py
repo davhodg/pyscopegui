@@ -47,14 +47,6 @@ def test_the_menu_entries_the_forms_name_exist(window):
     assert "*Help > About pyscopegui*" in (ROOT / "SECURITY.md").read_text(encoding="utf-8")
 
 
-def test_the_library_variable_the_security_policy_names_is_the_real_one():
-    from pyscopegui.backends import picoscope2000, picoscope2000a
-
-    policy = (ROOT / "SECURITY.md").read_text(encoding="utf-8")
-    assert f"`{picoscope2000.LIBRARY_ENV}`" in policy
-    assert f"`{picoscope2000a.LIBRARY_ENV}`" in policy
-
-
 def test_the_launchers_the_bug_form_names_exist():
     assert "pyscopegui.cmd or pyscopegui.sh" in read("bug_report.yml")
     assert (ROOT / "pyscopegui.cmd").is_file() and (ROOT / "pyscopegui.sh").is_file()
