@@ -128,6 +128,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md): setting up, running the tests, and build
 
 pyscopegui shows what instruments connected to real equipment measure. A scope's ground clip is connected to the computer's ground unless the scope or its USB connection is isolated, and clipping it to a point that is not at ground can damage the equipment, the scope and the computer. Know what you are connecting to before you connect.
 
+If you find pyscopegui doing something unsafe -- switching an instrument's output, such as a signal generator, on without being asked, or not stopping what it says it stopped -- open an issue.
+
 ## Licence
 
 pyscopegui is free software, provided under the Apache License 2.0, without warranty of any kind; see [LICENSE](LICENSE) and [NOTICE](NOTICE).

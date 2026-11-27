@@ -1497,7 +1497,8 @@ def test_a_block_says_which_channels_went_over_their_range():
     assert reading.poll().over == {"A", "B"}
 
 
-def test_the_next_finer_scale_is_one_the_model_has():
+def test_the_next_finer_scale_is_one_the_model_has(monkeypatch):
+    monkeypatch.setattr(pico, "load_library", FakeLibrary)  # the DLL is not on CI
     instrument = pico.PicoScope2000(None, {"scale_a": 1.0})  # ±5 V
     instrument._model = "2204A"
     scales = instrument.finer("A")

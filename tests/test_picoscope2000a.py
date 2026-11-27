@@ -1269,7 +1269,8 @@ def test_a_block_says_which_channels_went_over_their_range():
     assert reading.poll().over == {"B"}
 
 
-def test_the_next_finer_scale_is_from_what_the_scope_said_it_has():
+def test_the_next_finer_scale_is_from_what_the_scope_said_it_has(monkeypatch):
+    monkeypatch.setattr(pico, "load_library", FakeLibrary)  # the DLL is not on CI
     instrument = pico.PicoScope2000A(None, {})
     instrument._ranges = ("1V", "2V", "5V", "10V")
     # 10 V/div through 10x is the ±5 V range at the scope; the next it has is
