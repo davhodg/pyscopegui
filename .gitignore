@@ -18,4 +18,4 @@ build_log.txt
 THIRD-PARTY-NOTICES.txt
 
 # Working notes, kept local.
-docs/
+private/
