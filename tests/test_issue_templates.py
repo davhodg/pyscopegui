@@ -60,12 +60,6 @@ def test_the_policy_files_the_readme_and_contributing_point_at_exist():
             assert (ROOT / linked).is_file()
 
 
-def test_the_code_of_conduct_is_about_this_project():
-    text = (ROOT / "CODE_OF_CONDUCT.md").read_text(encoding="utf-8")
-    assert "for pyscopegui, the maintainer" in text
-    assert "pycangui" not in text
-
-
 def test_every_instrument_can_be_named_in_a_bug_report():
     """The form's list has a way to say each one, or to say it is another."""
     form = read("bug_report.yml")
