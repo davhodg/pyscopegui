@@ -108,6 +108,11 @@ are real but rarely platform specific. The installer is built, and the package p
 for a release -- push a `v*` tag, or start the workflow by hand from the Actions tab. See
 *Versions and releases* below.
 
+`.github/workflows/platforms.yml` tries macOS on Apple silicon and Intel, and Windows and Linux on
+Arm, which pyscopegui is not released for but may well run on. It runs for a release tag, a run by
+hand and a pull request, or on its own with `gh workflow run platforms.yml`. Nothing waits for it:
+a failure there is something to know about, not a reason to hold a release back.
+
 `python build/screenshots.py` takes a picture of the window on its demo instrument, into
 `build/work`, for seeing how it looks after a change. The screenshot in the README and on PyPI,
 `pyscopegui/help/main-window.png`, is of real scopes and was taken by hand.
