@@ -6,6 +6,7 @@ read out at a steady rate, and the instrument listening on its group (#1)."""
 import json
 import math
 import socket
+import sys
 import time
 
 import numpy as np
@@ -125,6 +126,9 @@ def send(*datagrams):
     sender = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
     sender.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 0)
     sender.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_LOOP, 1)
+    if sys.platform == "darwin":
+        # A Mac with no network has no route for multicast: out on the loopback.
+        sender.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton("127.0.0.1"))
     try:
         for datagram in datagrams:
             sender.sendto(datagram, (GROUP, PORT))

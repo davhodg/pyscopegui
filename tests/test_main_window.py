@@ -2,6 +2,10 @@
 # SPDX-FileCopyrightText: 2026 davhodg
 """The window: its panes, running an instrument, and what it remembers."""
 
+import sys
+
+import pytest
+
 from pyscopegui import backends
 from pyscopegui.backends import demo
 from pyscopegui.core.capture import HISTORIES, HISTORY_S
@@ -343,6 +347,7 @@ def test_a_rate_is_said_the_way_it_is_spoken():
 
 
 # --- where a shortcut is made, said once ---------------------------------------------------------
+@pytest.mark.skipif(sys.platform == "darwin", reason="macOS has no menu entries to make")
 def test_the_first_start_says_where_a_shortcut_is_made_and_the_next_does_not(window, monkeypatch):
     from PySide6.QtCore import QSettings
 
@@ -380,8 +385,7 @@ def test_it_is_not_said_where_there_is_a_shortcut_already(window, monkeypatch):
         again.close()
 
 
+@pytest.mark.skipif(sys.platform == "darwin", reason="macOS has no menu entries to make")
 def test_settings_offers_a_shortcut_in_each_place_there_is(window):
-    import sys
-
     assert window.shortcut_action is not None, "a source folder has a launcher to point at"
     assert (window.desktop_action is not None) == (sys.platform == "win32")
