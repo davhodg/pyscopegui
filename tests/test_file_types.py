@@ -147,18 +147,47 @@ from pyscopegui.ui import handoff
 # waiting on a double-click, and not for a machine running a thousand tests at once.
 handoff.CONNECT_MS = 10000
 handoff.ANSWER_MS = 20000
-sys.exit(0 if handoff.hand_over([Path(f) for f in sys.argv[2:]], sys.argv[1]) else 1)
+import time
+started = time.monotonic()
+took = handoff.hand_over([Path(f) for f in sys.argv[2:]], sys.argv[1])
+print(f"took={took} after {time.monotonic() - started:.1f} s", flush=True)
+sys.exit(0 if took else 1)
 """
+
+
+class Handed:
+    """How a second pyscopegui got on: true if the open one took the files.
+    Otherwise its repr says what went wrong: "took=False" after about ten
+    seconds is no connection, after about twenty no answer; an exit code with
+    no "took" line is a second pyscopegui that never got that far."""
+
+    def __init__(self, second: subprocess.Popen, seconds: float) -> None:
+        out, err = second.communicate()
+        self.code, self.seconds = second.returncode, seconds
+        self.said = (out + err).strip()[-2000:]
+
+    def __bool__(self) -> bool:
+        return self.code == 0
+
+    def __repr__(self) -> str:
+        return f"second pyscopegui: exit {self.code} after {self.seconds:.1f} s: {self.said!r}"
 
 
 def hand_over_from_a_second_pyscopegui(app, files, name):
     """A second pyscopegui, as a process of its own -- a local socket is between
     processes -- while this one's event loop answers."""
-    second = subprocess.Popen([sys.executable, "-c", SECOND, name, *map(str, files)], cwd=PROJECT)
+    started = time.monotonic()
+    second = subprocess.Popen(
+        [sys.executable, "-c", SECOND, name, *map(str, files)],
+        cwd=PROJECT,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
     while second.poll() is None:
         app.processEvents()
         time.sleep(0.01)
-    return second.returncode == 0
+    return Handed(second, time.monotonic() - started)
 
 
 def test_a_capture_goes_to_the_pyscopegui_already_open(app, name):

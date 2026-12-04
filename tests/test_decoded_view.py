@@ -326,14 +326,11 @@ def test_a_bus_can_be_paused_and_set_going_again(held):
         again.close()
         again.deleteLater()
     view.buses.item(0).setCheckState(Qt.Checked)
-    # Until a whole frame has come: a slow machine can take long enough over
-    # the window above for the samples due to be more than one block holds, and
-    # the gap left starts the decoder afresh.
-    for _ in range(10):
-        feed(window, 0.2)
-        if decoding.items:
-            break
+    feed(window, 0.2)
     window.set_mode("stop")
+    # The list is of what the plot shows: drawn again, as its timer would, so
+    # that it reaches the frames however long the window above took to open.
+    window.scope.redraw()
     view.refresh()
     assert not decoding.paused and decoding.items and view.items.rows, "going again"
     assert window.ctx.settings.get("decode_paused.demo") == []

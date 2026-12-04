@@ -122,13 +122,17 @@ def test_a_value_for_later_waits_and_one_that_came_late_is_taken_up():
 
 
 # --- the instrument ---------------------------------------------------------------------------
+#: GitHub's Mac runners have no route for multicast: a datagram cannot be sent
+#: to the group, and one sent on the loopback is not heard by the listener.
+NO_MULTICAST_HERE = pytest.mark.skipif(
+    sys.platform == "darwin", reason="no multicast route on GitHub's Mac runners"
+)
+
+
 def send(*datagrams):
     sender = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
     sender.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 0)
     sender.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_LOOP, 1)
-    if sys.platform == "darwin":
-        # A Mac with no network has no route for multicast: out on the loopback.
-        sender.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton("127.0.0.1"))
     try:
         for datagram in datagrams:
             sender.sendto(datagram, (GROUP, PORT))
@@ -200,6 +204,7 @@ def test_it_is_offered_under_add_instrument():
     assert backends.title("pycangui") == "pycangui signals"
 
 
+@NO_MULTICAST_HERE
 def test_its_channels_are_what_pycangui_describes(signals, app):
     changed = []
     signals.channels_changed.connect(lambda: changed.append(1))
@@ -216,6 +221,7 @@ def test_its_channels_are_what_pycangui_describes(signals, app):
     assert state.full_scale == 0
 
 
+@NO_MULTICAST_HERE
 def test_running_it_sends_each_signal_at_its_times(signals, app):
     send(description())
     assert until(app, lambda: signals.channels())
@@ -247,6 +253,7 @@ def test_a_quiet_pycangui_is_said_once(signals, app, monkeypatch):
 
 
 # --- in the window ------------------------------------------------------------------------------
+@NO_MULTICAST_HERE
 def test_its_signals_are_channels_on_the_plot_in_their_own_units(window, app):
     window.add_instrument("pycangui")
     window.open_instrument()
