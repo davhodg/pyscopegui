@@ -1040,6 +1040,16 @@ def test_windows_looks_where_the_sdk_and_picoscope_7_put_it(tmp_path):
     assert pico.find_library("win32", {"ProgramFiles": str(tmp_path)}) == edition / "ps2000.dll"
 
 
+def test_macos_looks_in_the_sdks_framework_first():
+    candidates = pico.library_candidates("darwin", {})
+    framework = Path("/Library/Frameworks/PicoSDK.framework/Libraries")
+    assert candidates[0] == framework / "libps2000" / "libps2000.dylib"
+
+
+def test_linux_looks_where_picos_packages_put_it():
+    assert pico.library_candidates("linux", {})[-1] == Path("/opt/picoscope/lib/libps2000.so")
+
+
 def test_without_the_library_the_instrument_says_what_to_install(app, monkeypatch):
     monkeypatch.setattr(pico, "find_library", lambda: None)
     with pytest.raises(ImportError, match=r"picotech\.com/downloads"):

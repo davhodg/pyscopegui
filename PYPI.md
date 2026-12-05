@@ -8,7 +8,7 @@
 [![release](https://img.shields.io/github/v/release/davhodg/pyscopegui?include_prereleases)](https://github.com/davhodg/pyscopegui/releases)
 [![PyPI](https://img.shields.io/pypi/v/pyscopegui)](https://pypi.org/project/pyscopegui/)
 ![python](https://img.shields.io/badge/python-3.12+-blue)
-![platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey)
+![platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey)
 ![license](https://img.shields.io/badge/license-Apache--2.0-green)
 
 Oscilloscopes and logic analysers in one view: analog and logic channels from separate instruments, on one time axis.
@@ -39,7 +39,7 @@ To update it:
 pip install --upgrade pyscopegui
 ```
 
-Python 3.12 or newer, on Windows or Linux. `python -m pyscopegui` starts it too. On Windows there is also a [standalone installer](https://github.com/davhodg/pyscopegui/releases), which needs no Python.
+Python 3.12 or newer, on Windows, Linux or macOS, on x86-64 or ARM64. `python -m pyscopegui` starts it too. On Windows there is also a [standalone installer](https://github.com/davhodg/pyscopegui/releases), which needs no Python.
 
 On Linux, Qt needs a system library to draw the window, and Debian, Ubuntu, Linux Mint and the like often leave it out:
 

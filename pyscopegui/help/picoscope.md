@@ -62,8 +62,16 @@ is multiplied to be what is at the probe's tip. The scales offered have the prob
 
 ## Before you start
 
-- **Install the PicoSDK**, from [picotech.com/downloads](https://www.picotech.com/downloads).
-  pyscopegui uses Pico's libraries that come with it, and does not include them.
+- **Install the PicoSDK**, from [picotech.com/downloads](https://www.picotech.com/downloads),
+  for the same system as the Python pyscopegui runs on: x86-64 or ARM64. pyscopegui uses
+  Pico's libraries that come with it, and does not include them. It looks for them where
+  the PicoSDK puts them: `Pico Technology\SDK\lib` in Program Files on Windows,
+  `/Library/Frameworks/PicoSDK.framework` on macOS and `/opt/picoscope/lib` on Linux.
+
+  On Linux -- Ubuntu and Raspberry Pi OS alike -- the libraries come from Pico's package
+  repository, set up as its [Linux page](https://www.picotech.com/downloads/linux) says.
+  Then `sudo apt-get install libps2000` for the 2202 to 2205A, or
+  `sudo apt-get install libps2000a` for the 2206 to 2408B and the MSOs.
 - **Close PicoScope 7**, Pico's own program, if it is running. Only one program can have
   the scope open.
 - **Plug the scope straight into the computer.** Opening it loads its firmware, and the

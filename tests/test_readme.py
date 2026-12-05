@@ -59,6 +59,8 @@ def test_the_platform_badge_names_the_systems_the_classifiers_do():
         for c in PROJECT["classifiers"]
         if c.startswith("Operating System :: ")
     ]
+    # The classifier spells it as Apple once did.
+    systems = ["macOS" if system == "MacOS" else system for system in systems]
     assert [part.strip() for part in named.split("|")] == systems
 
 

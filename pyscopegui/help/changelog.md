@@ -19,6 +19,10 @@ since the last version, and comes out in the next one.
   channel's settings in the list. The noise of an idle input is not taken for a signal:
   nothing is said until the signal has spanned a sixteenth of the range for three seconds
   running.
+- **macOS, and Windows and Linux on ARM64**: pyscopegui runs on macOS on Apple silicon and
+  Intel, on Windows 11 on ARM64 and on Linux on ARM64, with Python 3.14, and CI tests each
+  release on all four. A PicoScope's library is looked for where the PicoSDK puts it on
+  macOS too. Instruments have so far been tried only on Windows 10 and 11.
 
 ### Fixed
 

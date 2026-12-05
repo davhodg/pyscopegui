@@ -582,6 +582,17 @@ def library_candidates(
             # since which of them carry one is Pico's business.
             found.extend(sorted(pico.glob(f"*/{name}.dll")))
         return found
+    if platform == "darwin":
+        # The PicoSDK's framework, for Intel or Apple silicon as it was
+        # downloaded; then PicoScope 7's own copy, inside its application.
+        framework = Path("/Library/Frameworks/PicoSDK.framework/Libraries")
+        return [
+            framework / f"lib{name}" / f"lib{name}.dylib",
+            *sorted(
+                Path("/Applications").glob(f"PicoScope*.app/Contents/Resources/lib{name}.dylib")
+            ),
+        ]
+    # x86-64 and ARM64 alike.
     return [Path(f"/opt/picoscope/lib/lib{name}.so.2"), Path(f"/opt/picoscope/lib/lib{name}.so")]
 
 
@@ -616,7 +627,8 @@ def load(path: Path | None, name: str, variable: str, prototypes: dict):
         raise ImportError(
             f"Pico's {name} library was not found. It comes with the PicoSDK, from "
             "picotech.com/downloads; or set "
-            f"{variable} to the full path of {name}.dll (lib{name}.so on Linux)."
+            f"{variable} to the full path of {name}.dll (lib{name}.so on Linux, "
+            f"lib{name}.dylib on macOS)."
         )
     try:
         if sys.platform == "win32":
