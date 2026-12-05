@@ -61,6 +61,10 @@ class Maker:
     error: type[Exception]
     #: Seconds to wait for an answer.
     answer_s: float
+    #: The most to ask for in one read through pyvisa-py, or 0 for pyvisa's
+    #: own. Some scopes do not answer a USB read asking for more than their
+    #: own buffer holds, which their maker's driver never asks for.
+    pyvisa_py_chunk: int = 0
 
     def owns(self, name: str) -> bool:
         return any(mark in name.upper() for mark in self.marks)
@@ -98,6 +102,12 @@ def _libusb_for_pyusb() -> None:
         pass
 
 
+def is_pyvisa_py(manager) -> bool:
+    """Whether a VISA library is pyvisa-py: asked for by name, or what pyvisa
+    itself falls back to where the computer has no other."""
+    return type(getattr(manager, "visalib", None)).__module__.split(".")[0] == "pyvisa_py"
+
+
 def listed_by(manager) -> tuple[str, ...]:
     """What a VISA library lists on USB: nothing where it cannot say."""
     try:
@@ -115,11 +125,15 @@ def plugged_in(maker: Maker) -> list[tuple[str, str]]:
     then only "first found", and opening says what is wrong.
     """
     listed: list[str] = []
+    asked_pyvisa_py = False
     for library in LIBRARIES:
+        if library == PYVISA_PY and asked_pyvisa_py:
+            break
         try:
             manager = open_visa(library)
         except Exception:  # no pyvisa, or no library: opening it says so
             continue
+        asked_pyvisa_py = asked_pyvisa_py or is_pyvisa_py(manager)
         try:
             listed += [name for name in listed_by(manager) if name not in listed]
         finally:
@@ -166,6 +180,8 @@ class VisaLink:
         try:
             self._instrument = self._manager.open_resource(name)
             self._instrument.timeout = int(maker.answer_s * 1000)
+            if maker.pyvisa_py_chunk and is_pyvisa_py(self._manager):
+                self._instrument.chunk_size = maker.pyvisa_py_chunk
             self._instrument.write_termination = "\n"
             # None, so that a read ends where the scope says the message ends and
             # not at the first byte of a waveform that happens to be a new line.
@@ -186,8 +202,10 @@ class VisaLink:
         seen: list[str] = []
         missing: ImportError | None = None
         failed: Exception | None = None
-        opened = False
+        opened = asked_pyvisa_py = False
         for library in LIBRARIES:
+            if library == PYVISA_PY and asked_pyvisa_py:
+                break  # pyvisa fell back to it already, where nothing else is installed
             try:
                 manager = open_visa(library)
             except ImportError as exc:
@@ -197,6 +215,7 @@ class VisaLink:
                 failed = failed or exc
                 continue
             opened = True
+            asked_pyvisa_py = asked_pyvisa_py or is_pyvisa_py(manager)
             listed = listed_by(manager)
             if (name := find(listed, wanted, self._maker)) is not None:
                 self._manager = manager

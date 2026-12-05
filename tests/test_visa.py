@@ -111,3 +111,60 @@ def test_pyvisa_py_opens_quietly():
             visa.listed_by(manager)
         finally:
             manager.close()
+
+
+class PyvisaPy:
+    """What a pyvisa-py manager's visalib is, as far as is_pyvisa_py looks."""
+
+
+PyvisaPy.__module__ = "pyvisa_py.highlevel"
+
+
+class ChunkedInstrument(Instrument):
+    chunk_size = 20 * 1024
+    timeout = 0
+
+
+class OwnLibrary(Library):
+    """pyvisa-py, however it was reached: by name, or as pyvisa's fallback."""
+
+    visalib = PyvisaPy()
+
+    def open_resource(self, name):
+        return ChunkedInstrument(name)
+
+
+SMALL = visa.Maker("Rigol", ("0X1AB1",), "", "", Error, 1.0, pyvisa_py_chunk=500)
+
+
+def test_through_pyvisa_py_a_scope_is_read_in_pieces_it_answers(monkeypatch):
+    """A DS1000Z answers no USB read asking for more than 512 bytes."""
+    libraries(monkeypatch, installed=OSError("none"), pyvisa_py=OwnLibrary(RIGOL))
+    assert visa.VisaLink("", SMALL)._instrument.chunk_size == 500
+
+
+def test_pyvisas_own_fallback_is_known_for_pyvisa_py_and_not_asked_again(monkeypatch):
+    """With nothing else installed, pyvisa's default is pyvisa-py already."""
+    asked = []
+    own = OwnLibrary(OTHER)
+
+    def open_visa(library=visa.INSTALLED):
+        asked.append(library)
+        return own
+
+    monkeypatch.setattr(visa, "open_visa", open_visa)
+    with pytest.raises(Error):
+        visa.VisaLink("", SMALL)
+    assert asked == [visa.INSTALLED]
+    asked.clear()
+    assert visa.plugged_in(SMALL) == []
+    assert asked == [visa.INSTALLED]
+
+
+def test_another_library_keeps_pyvisas_own_pieces(monkeypatch):
+    class Installed(Library):
+        def open_resource(self, name):
+            return ChunkedInstrument(name)
+
+    libraries(monkeypatch, installed=Installed(RIGOL), pyvisa_py=OwnLibrary(RIGOL))
+    assert visa.VisaLink("", SMALL)._instrument.chunk_size == 20 * 1024

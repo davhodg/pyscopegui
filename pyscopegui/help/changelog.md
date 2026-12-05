@@ -27,7 +27,8 @@ since the last version, and comes out in the next one.
   pyvisa-py, which comes with pyscopegui, where the computer has no VISA library or has one
   that does not list the scope. On macOS that needs nothing; on Linux a udev rule, and on
   Windows the WinUSB driver given to the scope once with Zadig, as the new *Scopes on USB*
-  page of the manual says. Not yet tried on a real scope.
+  page of the manual says. Tried with a Rigol DS1054Z on Windows, with WinUSB and nothing of
+  Rigol's installed; it is read in pieces of 500 bytes, as it answers no larger USB read.
 
 ### Fixed
 

@@ -120,6 +120,10 @@ MAKER = visa.Maker(
     ),
     error=ScopeError,
     answer_s=ANSWER_S,
+    # A DS1000Z on USB answers a read asking for 512 bytes at most, with
+    # USBTMC's 12 of its own among them; one asking for more gets nothing, and
+    # times out. Rigol's driver keeps within that; pyvisa-py asks for 20 kB.
+    pyvisa_py_chunk=500,
 )
 
 
