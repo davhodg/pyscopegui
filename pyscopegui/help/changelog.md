@@ -9,6 +9,8 @@ since the last version, and comes out in the next one.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-05
+
 ### Added
 
 - **Over range**: a PicoScope channel that goes beyond its range is said in the Event Log,
@@ -481,7 +483,8 @@ The first version.
 - Installing with pip, from a source folder with a launcher that sets itself up, or with a
   Windows installer.
 
-[Unreleased]: https://github.com/davhodg/pyscopegui/compare/v0.3.4...HEAD
+[Unreleased]: https://github.com/davhodg/pyscopegui/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/davhodg/pyscopegui/compare/v0.3.4...v0.4.0
 [0.3.4]: https://github.com/davhodg/pyscopegui/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/davhodg/pyscopegui/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/davhodg/pyscopegui/compare/v0.3.1...v0.3.2
