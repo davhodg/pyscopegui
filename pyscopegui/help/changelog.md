@@ -23,6 +23,11 @@ since the last version, and comes out in the next one.
   Intel, on Windows 11 on ARM64 and on Linux on ARM64, with Python 3.14, and CI tests each
   release on all four. A PicoScope's library is looked for where the PicoSDK puts it on
   macOS too. Instruments have so far been tried only on Windows 10 and 11.
+- **USB without the maker's software**: a Rigol or Tektronix scope on USB is reached through
+  pyvisa-py, which comes with pyscopegui, where the computer has no VISA library or has one
+  that does not list the scope. On macOS that needs nothing; on Linux a udev rule, and on
+  Windows the WinUSB driver given to the scope once with Zadig, as the new *Scopes on USB*
+  page of the manual says. Not yet tried on a real scope.
 
 ### Fixed
 

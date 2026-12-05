@@ -1135,7 +1135,7 @@ def usb(monkeypatch):
     from pyscopegui.backends import visa
 
     library = FakeVisa(FakePort("TEKTRONIX,TDS 2024B,C010001,CF:91.1CT FV:v22.11"))
-    monkeypatch.setattr(visa, "open_visa", lambda: library)
+    monkeypatch.setattr(visa, "open_visa", lambda _library="": library)
     return library
 
 
@@ -1190,7 +1190,7 @@ def test_the_first_tektronix_is_found_among_what_is_plugged_in(usb):
 def test_no_tektronix_on_usb_says_what_was_found_and_what_to_check(usb):
     usb.listed = ("USB0::0x1AB1::0x04CE::DS1ZA1::INSTR",)
     with pytest.raises(
-        tek.ScopeError, match=r"No scope of Tektronix's.*lists USB0::0x1AB1.*printer"
+        tek.ScopeError, match=r"No scope of Tektronix's.*list USB0::0x1AB1.*printer"
     ):
         over_usb()
     assert usb.closed, "and the library is let go of"
@@ -1199,7 +1199,7 @@ def test_no_tektronix_on_usb_says_what_was_found_and_what_to_check(usb):
 def test_no_visa_library_says_where_one_comes_from(monkeypatch):
     from pyscopegui.backends import visa
 
-    def none():
+    def none(_library=""):
         raise OSError("Could not locate a VISA implementation")
 
     monkeypatch.setattr(visa, "open_visa", none)

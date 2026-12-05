@@ -20,6 +20,11 @@ SELFTEST_MODULES = (
     "pyscopegui.ui.main_window",
     # Opening a double-clicked capture in the window already open.
     "pyscopegui.ui.handoff",
+    # A scope on USB where the computer has no VISA library: pyvisa-py,
+    # chosen by name, and the libusb it reaches the scope through.
+    "pyvisa_py",
+    "pyvisa_py.usb",
+    "usb.backend.libusb1",
 )
 
 
@@ -51,6 +56,19 @@ def selftest() -> int:
             failures.append("pyscopegui/resources/pyscopegui.ico: not shipped with this build")
     except Exception as exc:
         failures.append(f"pyscopegui.resources: {exc}")
+
+    # libusb is a file beside libusb-package, not an import, so a build can
+    # leave it out and still import the package. Not installed at all on
+    # Windows on ARM64, which has none published.
+    try:
+        import libusb_package
+
+        if (found := libusb_package.get_library_path()) is None or not Path(found).is_file():
+            failures.append("libusb: libusb-package's library is not shipped with this build")
+    except ImportError:
+        pass
+    except Exception as exc:
+        failures.append(f"libusb: {exc}")
 
     # The manual is package data, so it is exactly the kind of file a build
     # drops silently. Every page, by name: a manual that still opens is the

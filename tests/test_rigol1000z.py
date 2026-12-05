@@ -740,7 +740,7 @@ class FakeVisa:
 @pytest.fixture
 def visa(fake, monkeypatch):
     library = FakeVisa(fake)
-    monkeypatch.setattr(visa_library, "open_visa", lambda: library)
+    monkeypatch.setattr(visa_library, "open_visa", lambda _library="": library)
     return library
 
 
@@ -809,18 +809,18 @@ def test_the_memory_is_read_over_usb_too(visa):
 
 def test_no_scope_on_usb_says_what_was_found(visa):
     visa.listed = ("USB0::0x0957::0x1796::MY1::INSTR",)
-    with pytest.raises(rigol.ScopeError, match="lists USB0::0x0957"):
+    with pytest.raises(rigol.ScopeError, match="list USB0::0x0957"):
         over_usb()
     assert visa.closed, "and the library is let go of"
     visa.listed = ()
-    with pytest.raises(rigol.ScopeError, match="lists nothing"):
+    with pytest.raises(rigol.ScopeError, match="list nothing"):
         over_usb()
     with pytest.raises(rigol.ScopeError, match="matching 'DS1ZA9'"):
         over_usb(usb="DS1ZA9")
 
 
 def test_no_visa_library_says_where_one_comes_from(monkeypatch):
-    def none():
+    def none(_library=""):
         raise OSError("Could not locate a VISA implementation")
 
     monkeypatch.setattr(visa_library, "open_visa", none)
@@ -829,7 +829,7 @@ def test_no_visa_library_says_where_one_comes_from(monkeypatch):
 
 
 def test_no_pyvisa_says_what_to_install(monkeypatch):
-    def missing():
+    def missing(_library=""):
         raise ImportError("No module named 'pyvisa'")
 
     monkeypatch.setattr(visa_library, "open_visa", missing)
@@ -997,7 +997,7 @@ def test_a_serial_number_can_still_be_typed(window, visa, app):
 
 
 def test_no_visa_library_is_an_empty_list_and_not_an_error(monkeypatch):
-    def none():
+    def none(_library=""):
         raise OSError("Could not locate a VISA implementation")
 
     monkeypatch.setattr(visa_library, "open_visa", none)

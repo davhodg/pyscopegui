@@ -21,6 +21,7 @@
 - [pycangui signals](pycangui.md) --- the signals pycangui decodes from a CAN bus, as channels
 - [Rigol DS1000Z](rigol.md) --- Rigol's DS1000Z and MSO1000Z scopes, over the network or USB
 - [Tektronix TDS and TPS 2000](tektronix.md) --- Tektronix's TDS200, TDS1000, TDS2000 and TPS2000 scopes, over a serial port or USB
+- [Scopes on USB](usb.md) --- a Rigol or Tektronix on USB, with the maker's software or without it, on each system
 
 ## Also
 

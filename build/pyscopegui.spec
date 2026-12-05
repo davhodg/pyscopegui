@@ -18,7 +18,7 @@ from pathlib import Path
 
 import sys
 
-from PyInstaller.utils.hooks import copy_metadata
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules, copy_metadata
 from PyInstaller.utils.win32.versioninfo import (
     FixedFileInfo,
     StringFileInfo,
@@ -37,6 +37,10 @@ from pyscopegui.backends import BACKENDS  # noqa: E402
 HIDDEN = sorted({backend.module for backend in BACKENDS.values()})
 # pyvisa chooses the wrapper for the installed VISA library by name, at run time.
 HIDDEN += ["pyvisa", "pyvisa.ctwrapper"]
+# pyvisa-py, the VISA library looked in when the computer has none, is chosen
+# by name too ("@py"), and chooses its sessions -- USB among them -- the same
+# way; pyusb its libusb backend.
+HIDDEN += ["pyvisa_py", *collect_submodules("pyvisa_py"), "usb.backend.libusb1", "libusb_package"]
 # The serial port, and the list of the ports there are, for the Tektronix scopes.
 HIDDEN += ["serial", "serial.tools.list_ports"]
 # python-can picks its interface by name, at run time: only udp_multicast is
@@ -108,6 +112,8 @@ DATA = [
     (str(PROJECT / "LICENSES"), "LICENSES"),
     (str(PROJECT / "THIRD-PARTY-NOTICES.txt"), "."),
     (str(PROJECT / "README.md"), "."),
+    # libusb, which libusb-package finds as a file of its own beside it.
+    *collect_data_files("libusb_package", include_py_files=False),
     # The packages' own records, which About reads to say which version of
     # each is here.
     *copy_metadata("pyscopegui", recursive=True),

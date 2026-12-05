@@ -13,8 +13,10 @@ channels they have, and in what they are plugged in by.
 | TDS1002, TDS1012, TDS2002, TDS2012, TDS2014, TDS2022, TDS2024 | Two or four, likewise | A serial port on the TDS2CMA or TDS2CM module |
 | TDS210, TDS220, TDS224 | Two or four, likewise | A serial port on the TDS2CM or TDS2CMA module |
 
-Over a serial port nothing of Tektronix's needs installing. USB needs a VISA library:
-Tektronix's own TekVISA, or National Instruments' or Keysight's -- whichever is there.
+Over a serial port nothing of Tektronix's needs installing. USB goes through a VISA
+library: Tektronix's own TekVISA, or National Instruments' or Keysight's -- whichever is
+there -- or, without any of them, pyvisa-py, which comes with pyscopegui.
+[Scopes on USB](usb.md) says what that needs on each system.
 
 ## Connecting
 
@@ -26,7 +28,8 @@ with, or **USB**. What is not for the one chosen is not shown.
 - **A cable** from the USB port on the back of the scope -- the square one -- to the
   computer. Where the scope offers that port for a computer or for a printer, it has to be
   set for a computer.
-- **A VISA library** on the computer: TekVISA, NI-VISA or Keysight's.
+- **A VISA library**: TekVISA, NI-VISA or Keysight's, or pyvisa-py, which comes with
+  pyscopegui and needs what [Scopes on USB](usb.md) says.
 - **In the Instrument pane**, set **Connection** to **USB**. **USB device** lists the
   Tektronix scopes plugged in at that moment; left empty, the first one found is used, and
   a serial number can be typed to choose between two. Then press **Open**. The
@@ -149,11 +152,10 @@ would take for one of its own.
 
 - *No port to open* --- **Port** in the Instrument pane is empty, with **Connection** at
   Serial port.
-- *No VISA library was found for USB* --- there is none on the computer: install TekVISA,
-  NI-VISA or Keysight's.
-- *No scope of Tektronix's was found on USB* --- the Event Log says what the VISA library
-  does list. Check the cable, that the scope is on, and that its USB port is set for a
-  computer.
+- *No scope of Tektronix's was found on USB* --- the Event Log says what the VISA
+  libraries do list. Check the cable, that the scope is on, and that its USB port is set
+  for a computer. Without TekVISA, the scope needs WinUSB on Windows and a udev rule on
+  Linux: see [Scopes on USB](usb.md).
 - *The serial port ... could not be opened* --- the name is wrong, or another program has
   the port.
 - *Setting ... to ...: the scope did not answer* --- it was being set up, and did not say

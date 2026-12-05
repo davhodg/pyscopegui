@@ -33,8 +33,9 @@ the same menu, and both ends give themselves an address starting `169.254`.
 ## Connecting over USB
 
 USB goes through a *VISA library*, which is the usual way programs talk to bench
-instruments and is not part of pyscopegui. Rigol's own software, UltraSigma, installs one;
-so do National Instruments' NI-VISA and Keysight's IO Libraries. Any one of them will do.
+instruments. Rigol's own software, UltraSigma, installs one; so do National Instruments'
+NI-VISA and Keysight's IO Libraries. Without any of them, pyvisa-py, which comes with
+pyscopegui, is used: [Scopes on USB](usb.md) says what it needs on each system.
 
 - Plug the scope's USB **device** port, on its back, into the computer.
 - On the scope, **Utility > IO > USB Device** should say **Computer**.
@@ -178,11 +179,10 @@ See [A scope with knobs of its own](instruments.md).
 - *No address to connect to* --- **Address** in the Instrument pane is empty.
 - *No scope answered at ...* --- the address is wrong, the scope is off or on another
   network, or something between the two blocks port 5555.
-- *No VISA library was found for USB* --- USB needs one installed: see above. The network
-  needs none.
-- *No scope of Rigol's was found on USB* --- the message lists what the library can see.
+- *No scope of Rigol's was found on USB* --- the message lists what the libraries can see.
   The cable is in the scope's USB host port on the front, which is for memory sticks, or
-  **Utility > IO > USB Device** is set to a printer.
+  **Utility > IO > USB Device** is set to a printer. Without Rigol's software, the scope
+  needs WinUSB on Windows and a udev rule on Linux: see [Scopes on USB](usb.md).
 - *The scope stopped answering* --- it was unplugged or switched off, or another program
   sent it something that it is still busy with.
 - *The Rigol stopped answering and has been closed* --- while it was stopped. pyscopegui

@@ -44,7 +44,7 @@ Full details are in [the manual](pyscopegui/help/manual.md), which is also under
 ## Instruments
 
 - **PicoScope 2000 series**, both ranges of them, and the scope's signal generator. The 2202, 2203, 2204, 2204A, 2205 and 2205A: both channels, streamed continuously at up to 1 MS/s, or read in short blocks at up to 100 MS/s around the scope's own trigger. The 2206 to 2208 in their A and B forms, the four-channel 2405A to 2408B, and the MSO models: two or four channels and an MSO's sixteen logic inputs, streamed at up to 31.25 MS/s, or read in blocks of up to a million samples at the scope's full rate.
-- **Rigol DS1000Z series** (DS1054Z, DS1074Z, DS1104Z, and the Plus, -S and MSO models), over the network or USB: the four analog channels, a sweep at a time around the scope's own trigger, read from its screen or its whole memory, with its own trigger types: either edge, pulse width, runt, window, timeout and pattern; or read as it is, set up and triggered at the bench, with nothing on it changed. The logic inputs and signal generator that some models have are not used yet. Over the network nothing of Rigol's needs installing; USB needs a VISA library, which Rigol's own software installs.
+- **Rigol DS1000Z series** (DS1054Z, DS1074Z, DS1104Z, and the Plus, -S and MSO models), over the network or USB: the four analog channels, a sweep at a time around the scope's own trigger, read from its screen or its whole memory, with its own trigger types: either edge, pulse width, runt, window, timeout and pattern; or read as it is, set up and triggered at the bench, with nothing on it changed. The logic inputs and signal generator that some models have are not used yet. Over the network nothing of Rigol's needs installing; USB goes through Rigol's VISA library where it is installed, and pyvisa-py, which comes with pyscopegui, where it is not.
 - **Tektronix TDS/TPS 2000 series** (TDS200, TDS1000, TDS2000 and TPS2000 over a serial port; the TDS1000B, TDS2000B and TDS2000C over USB): two or four channels, a sweep at a time around the scope's own trigger, or what is on its screen read off with nothing on the scope changed. Suited to taking a capture off the scope rather than watching one live.
 - **pycangui signals**: the signals [pycangui](https://github.com/davhodg/pycangui) decodes from a CAN bus with its database, sent over UDP multicast on this computer or the local network, as channels in their own units, lined up with the scopes by the time of each frame, and triggered on like any other.
 
@@ -120,7 +120,10 @@ pyscopegui is Apache-2.0 and is a pure-Python application on top of these packag
 | [shiboken6](https://www.qt.io/qt-for-python) | Qt binding runtime used by PySide6 | LGPL-3.0 (used under LGPL) |
 | [pyqtgraph](https://www.pyqtgraph.org) | Plotting | MIT |
 | [numpy](https://numpy.org) | Sample arrays | BSD-3-Clause (with 0BSD / MIT / Zlib / CC0 parts) |
-| [pyvisa](https://github.com/pyvisa/pyvisa) | A scope on USB, through an installed VISA library | MIT |
+| [pyvisa](https://github.com/pyvisa/pyvisa) | A scope on USB, through a VISA library | MIT |
+| [pyvisa-py](https://github.com/pyvisa/pyvisa-py) | The VISA library used where the computer has none | MIT |
+| [pyusb](https://github.com/pyusb/pyusb) | USB, for pyvisa-py | BSD-3-Clause |
+| [libusb-package](https://github.com/pyocd/libusb-package) | libusb, ready-made, for pyusb (not on Windows on ARM64) | Apache-2.0; libusb itself LGPL-2.1 (used under LGPL) |
 | [pyserial](https://github.com/pyserial/pyserial) | Serial port, for the Tektronix scopes | BSD-3-Clause |
 | [python-can](https://github.com/hardbyte/python-can) | Decoded CAN frames sent on by UDP multicast, to pycangui and others | LGPL-3.0 (used under LGPL) |
 | [msgpack](https://github.com/msgpack/msgpack-python) | Packing those frames, on Windows, as python-can's UDP multicast bus does | Apache-2.0 |

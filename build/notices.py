@@ -51,7 +51,21 @@ distributed with pyscopegui; a back end loads the maker's own at run time.
 """
 
 
+#: What a package's own records leave out: libusb-package's say Apache-2.0,
+#: which is the package, and not the libusb it carries.
+ALSO = {
+    "libusb-package": "libusb itself LGPL-2.1-or-later, https://libusb.info",
+}
+
+
 def licence_of(dist: Distribution) -> str:
+    licence = _declared(dist)
+    if also := ALSO.get((dist.metadata["Name"] or "").lower()):
+        licence += f"; {also}"
+    return licence
+
+
+def _declared(dist: Distribution) -> str:
     meta = dist.metadata
     if expression := meta.get("License-Expression"):
         return expression

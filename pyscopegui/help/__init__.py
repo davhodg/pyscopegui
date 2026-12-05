@@ -48,6 +48,7 @@ PAGES = (
     "pycangui.md",
     "rigol.md",
     "tektronix.md",
+    "usb.md",
     "event-log.md",
     "traffic.md",
     "console.md",

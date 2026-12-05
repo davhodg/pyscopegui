@@ -55,6 +55,15 @@ dependencies = [
     # For a scope on USB, through whichever VISA library is installed. Imported
     # only when one is opened that way.
     "pyvisa>=1.13",
+    # The VISA library looked in when the computer has none, or has one that
+    # does not list the scope: pure Python, reaching the scope through libusb
+    # with pyusb. MIT and BSD, and small.
+    "pyvisa-py>=0.7",
+    "pyusb>=1.2",
+    # libusb itself, ready-made: LGPL-2.1, as a separate library loaded at run
+    # time, which is how the LGPL lets it be used. None is published for
+    # Windows on ARM64, where pyusb looks for one installed on the computer.
+    "libusb-package>=1.0.26; sys_platform != 'win32' or platform_machine != 'ARM64'",
     # The serial port a Tektronix TDS or TPS scope is on. Imported only when one is opened.
     "pyserial>=3.5",
     # Decoded CAN frames, sent on to pycangui and any other python-can program

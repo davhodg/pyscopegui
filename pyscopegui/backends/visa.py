@@ -9,16 +9,39 @@ bus, where a VISA library comes from, what to check when none is found, and
 the error it raises -- is a Maker.
 
 pyvisa is imported only when a scope is opened on USB, so that nothing else
-needs it, and it in turn needs a VISA library: National Instruments' or
-Keysight's, or one a scope maker installs with its own software.
+needs it. It needs a VISA library to go through, and two are looked in, in
+turn: the one installed on the computer, if there is one -- National
+Instruments' or Keysight's, or one a scope maker installs with its own
+software -- and then pyvisa-py, which comes with pyscopegui and reaches a scope
+through libusb. On Linux and macOS that needs nothing installed; on Windows it
+needs the scope given the WinUSB driver, with Zadig, as the help says.
 """
 
 from __future__ import annotations
 
+import sys
+import warnings
 from dataclasses import dataclass
 
 #: What a VISA library is asked to list: every instrument on USB.
 USB_QUERY = "USB?*INSTR"
+#: The VISA libraries looked in, in turn: the one installed on the computer,
+#: as pyvisa finds it, and then pyvisa-py.
+INSTALLED, PYVISA_PY = "", "@py"
+LIBRARIES = (INSTALLED, PYVISA_PY)
+
+
+def driver_hint(platform: str | None = None) -> str:
+    """What else to check, on this system, when no scope is found on USB."""
+    platform = sys.platform if platform is None else platform
+    if platform == "win32":
+        return (
+            " Without the maker's own software, Windows needs the scope given the WinUSB "
+            "driver, once, with Zadig: see the help."
+        )
+    if platform.startswith("linux"):
+        return " Linux needs a udev rule to let you open the scope: see the help."
+    return ""
 
 
 @dataclass(frozen=True)
@@ -43,12 +66,46 @@ class Maker:
         return any(mark in name.upper() for mark in self.marks)
 
 
-def open_visa():
-    """The VISA library's list of what is plugged in. ImportError where pyvisa
-    is not installed; whatever the library raises where there is no library."""
+def open_visa(library: str = INSTALLED):
+    """A VISA library's list of what is plugged in: the one installed on the
+    computer, or pyvisa-py. ImportError where pyvisa, or pyvisa-py, is not
+    installed; whatever the library raises where there is no library."""
     import pyvisa  # here, so that a scope on a network or a serial port does not need it
 
-    return pyvisa.ResourceManager()
+    if library != PYVISA_PY:
+        return pyvisa.ResourceManager(library)
+    import pyvisa_py  # noqa: F401 -- ImportError here, rather than pyvisa's own words
+
+    _libusb_for_pyusb()
+    with warnings.catch_warnings():
+        # Its network discovery, which USB does not use, asks for more packages.
+        warnings.simplefilter("ignore")
+        return pyvisa.ResourceManager(library)
+
+
+def _libusb_for_pyusb() -> None:
+    """libusb-package's own libusb, handed to pyusb, which keeps the first it
+    loads: where that package is not installed -- Windows on ARM64 -- pyusb
+    looks for one installed on the computer instead."""
+    try:
+        import libusb_package
+        import usb.backend.libusb1
+    except ImportError:
+        return
+    try:
+        usb.backend.libusb1.get_backend(find_library=libusb_package.find_library)
+    except Exception:  # pyusb then looks for itself, and says so if it finds none
+        pass
+
+
+def listed_by(manager) -> tuple[str, ...]:
+    """What a VISA library lists on USB: nothing where it cannot say."""
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            return tuple(manager.list_resources(USB_QUERY))
+    except Exception:
+        return ()
 
 
 def plugged_in(maker: Maker) -> list[tuple[str, str]]:
@@ -57,19 +114,19 @@ def plugged_in(maker: Maker) -> list[tuple[str, str]]:
     Nothing where there is no VISA library, or none plugged in: the list is
     then only "first found", and opening says what is wrong.
     """
-    try:
-        manager = open_visa()
-    except Exception:  # no pyvisa, or no library: opening it says so
-        return []
-    try:
-        listed = tuple(manager.list_resources(USB_QUERY))
-    except Exception:
-        listed = ()
-    finally:
+    listed: list[str] = []
+    for library in LIBRARIES:
         try:
-            manager.close()
-        except Exception:
-            pass
+            manager = open_visa(library)
+        except Exception:  # no pyvisa, or no library: opening it says so
+            continue
+        try:
+            listed += [name for name in listed_by(manager) if name not in listed]
+        finally:
+            try:
+                manager.close()
+            except Exception:
+                pass
     found = []
     for name in listed:
         if not maker.owns(name):
@@ -98,27 +155,15 @@ class VisaLink:
     def __init__(self, wanted: str, maker: Maker) -> None:
         self._maker = maker
         error = maker.error
-        try:
-            self._manager = open_visa()
-        except ImportError as exc:
+        name, seen = self._find(wanted)
+        if name is None:
+            found = ", ".join(seen) if seen else "nothing"
+            asked = f"matching {wanted!r}" if wanted else f"of {maker.name}'s"
             raise error(
-                "USB needs pyvisa, which is not installed: pip install pyvisa, and open "
-                "the scope again."
-            ) from exc
-        except Exception as exc:  # each VISA library fails in its own way
-            raise error(
-                f"No VISA library was found for USB: {str(exc).rstrip('.')}. {maker.library}"
-            ) from exc
+                f"No scope {asked} was found on USB: the VISA libraries list {found}. "
+                f"{maker.check}{driver_hint()}"
+            )
         try:
-            listed = tuple(self._manager.list_resources(USB_QUERY))
-            name = find(listed, wanted, maker)
-            if name is None:
-                found = ", ".join(listed) if listed else "nothing"
-                asked = f"matching {wanted!r}" if wanted else f"of {maker.name}'s"
-                raise error(
-                    f"No scope {asked} was found on USB: the VISA library lists {found}. "
-                    f"{maker.check}"
-                )
             self._instrument = self._manager.open_resource(name)
             self._instrument.timeout = int(maker.answer_s * 1000)
             self._instrument.write_termination = "\n"
@@ -132,6 +177,46 @@ class VisaLink:
             self.close()
             raise error(f"The scope on USB could not be opened: {exc}.") from exc
         self.name = name
+
+    def _find(self, wanted: str) -> tuple[str | None, list[str]]:
+        """The scope asked for, in the first VISA library that lists it, which is
+        kept open; and everything the libraries listed, for saying so where none
+        did."""
+        error = self._maker.error
+        seen: list[str] = []
+        missing: ImportError | None = None
+        failed: Exception | None = None
+        opened = False
+        for library in LIBRARIES:
+            try:
+                manager = open_visa(library)
+            except ImportError as exc:
+                missing = missing or exc
+                continue
+            except Exception as exc:  # each VISA library fails in its own way
+                failed = failed or exc
+                continue
+            opened = True
+            listed = listed_by(manager)
+            if (name := find(listed, wanted, self._maker)) is not None:
+                self._manager = manager
+                return name, seen
+            seen += [found for found in listed if found not in seen]
+            try:
+                manager.close()
+            except Exception:
+                pass
+        if opened:
+            return None, seen
+        if failed is not None:
+            raise error(
+                f"No VISA library was found for USB: {str(failed).rstrip('.')}. "
+                f"{self._maker.library}"
+            ) from failed
+        raise error(
+            "USB needs pyvisa and pyvisa-py, which are not installed: pip install pyvisa "
+            "pyvisa-py, and open the scope again."
+        ) from missing
 
     def write(self, command: str) -> None:
         try:

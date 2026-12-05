@@ -19,6 +19,7 @@ Before that, it takes out any distribution pyscopegui has replaced (``REPLACED``
 from __future__ import annotations
 
 import importlib.util
+import platform as platform_module
 import subprocess
 import sys
 import tomllib
@@ -72,25 +73,42 @@ def name_of(requirement: str) -> str:
     return requirement.strip()
 
 
-def wanted(requirement: str, platform: str = sys.platform) -> bool:
+def wanted(requirement: str, platform: str = sys.platform, machine: str | None = None) -> bool:
     """Whether this requirement applies here.
 
-    Only ``sys_platform`` markers are understood, because that is the only
-    kind pyproject.toml uses. Anything else is treated as not applying: the
-    cost of missing one is a library the launcher does not offer to install,
-    while the cost of guessing the other way is a reinstall on every single
-    start.
+    Only what pyproject.toml uses is understood: ``sys_platform`` and
+    ``platform_machine``, compared with ``==`` or ``!=``, joined by ``and`` and
+    ``or``. Anything else is treated as not applying: the cost of missing one
+    is a library the launcher does not offer to install, while the cost of
+    guessing the other way is a reinstall on every single start.
     """
     _, _, marker = requirement.partition(";")
     marker = marker.strip()
     if not marker:
         return True
-    if marker.startswith("sys_platform"):
-        for operator in ("==", "!="):
-            if operator in marker:
-                value = marker.split(operator, 1)[1].strip().strip("'\"")
-                return (platform == value) if operator == "==" else (platform != value)
-    return False
+    values = {
+        "sys_platform": platform,
+        "platform_machine": platform_module.machine() if machine is None else machine,
+    }
+    try:
+        return any(
+            all(_holds(term, values) for term in either.split(" and "))
+            for either in marker.split(" or ")
+        )
+    except ValueError:
+        return False
+
+
+def _holds(term: str, values: dict[str, str]) -> bool:
+    """One comparison, such as ``sys_platform == 'win32'``. ValueError for any
+    other kind."""
+    for operator in ("==", "!="):
+        name, found, value = term.partition(operator)
+        if found and name.strip() in values:
+            value = value.strip().strip("'\"")
+            here = values[name.strip()]
+            return here == value if operator == "==" else here != value
+    raise ValueError(term)
 
 
 def missing(pyproject: Path | None = None) -> list[str]:
