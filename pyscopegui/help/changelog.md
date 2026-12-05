@@ -9,6 +9,11 @@ since the last version, and comes out in the next one.
 
 ## [Unreleased]
 
+### Fixed
+
+- `--selftest` passes on Windows on ARM64. It asked for pyvisa-py's USB, which will not load
+  without a libusb, and none comes with pyscopegui there.
+
 ## [0.4.0] - 2026-12-05
 
 ### Added

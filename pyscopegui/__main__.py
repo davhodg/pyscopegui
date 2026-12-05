@@ -21,9 +21,9 @@ SELFTEST_MODULES = (
     # Opening a double-clicked capture in the window already open.
     "pyscopegui.ui.handoff",
     # A scope on USB where the computer has no VISA library: pyvisa-py,
-    # chosen by name, and the libusb it reaches the scope through.
+    # chosen by name, and pyusb's way to libusb. pyvisa-py's USB itself is
+    # checked with libusb, below, as it will not import without one.
     "pyvisa_py",
-    "pyvisa_py.usb",
     "usb.backend.libusb1",
 )
 
@@ -58,17 +58,22 @@ def selftest() -> int:
         failures.append(f"pyscopegui.resources: {exc}")
 
     # libusb is a file beside libusb-package, not an import, so a build can
-    # leave it out and still import the package. Not installed at all on
-    # Windows on ARM64, which has none published.
+    # leave it out and still import the package; and pyvisa-py's USB will not
+    # import without a libusb. Not installed at all on Windows on ARM64, which
+    # has none published: there libusb is the computer's, if it has one.
     try:
         import libusb_package
-
-        if (found := libusb_package.get_library_path()) is None or not Path(found).is_file():
-            failures.append("libusb: libusb-package's library is not shipped with this build")
     except ImportError:
-        pass
-    except Exception as exc:
-        failures.append(f"libusb: {exc}")
+        libusb_package = None
+    if libusb_package is not None:
+        try:
+            found = libusb_package.get_library_path()
+            if found is None or not Path(found).is_file():
+                failures.append("libusb: libusb-package's library is not shipped with this build")
+            else:
+                importlib.import_module("pyvisa_py.usb")
+        except Exception as exc:
+            failures.append(f"libusb: {exc}")
 
     # The manual is package data, so it is exactly the kind of file a build
     # drops silently. Every page, by name: a manual that still opens is the
