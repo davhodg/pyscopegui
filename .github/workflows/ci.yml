@@ -81,7 +81,8 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: python -m pyscopegui --selftest
 
-  # macOS, and Windows and Linux on Arm, from their own workflow: where
+  # macOS, and Linux on Arm, from their own workflow (Windows on Arm has one
+  # that runs apart, windows-arm.yml): where
   # something may be published -- a release tag, or a run by hand, which is the
   # check before tagging -- and for a pull request, whose author most likely
   # cannot try those machines before it is merged. Nothing waits for it.

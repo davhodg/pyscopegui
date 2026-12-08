@@ -1,12 +1,11 @@
 name: More platforms
 
 # The platforms pyscopegui is not released for but may well run on: macOS on
-# Apple silicon and Intel, and Windows and Linux on Arm. Tried on Python 3.14,
-# where every library pyscopegui needs has a ready-made download, Windows on
-# Arm included, so it runs there as Arm and not under emulation.
+# Apple silicon and Intel, and Linux on Arm. Tried on Python 3.14. Windows on
+# Arm has a workflow of its own, windows-arm.yml.
 #
 # Called by ci.yml for every release tag, every run by hand and every pull
-# request; ordinary pushes do not run it, so they do not wait for four more
+# request; ordinary pushes do not run it, so they do not wait for three more
 # machines. Publishing does not wait for it either: these platforms are not
 # claimed, so a failure here is something to know about, not a reason to hold
 # a release back. On its own, on demand: Actions tab > More platforms > Run
@@ -34,7 +33,6 @@ jobs:
           - { name: macOS Apple silicon, os: macos-latest, arch: arm64 }
           - { name: macOS Intel, os: macos-15-intel, arch: x64 }
           - { name: Linux Arm, os: ubuntu-24.04-arm, arch: arm64 }
-          - { name: Windows Arm, os: windows-11-arm, arch: arm64 }
     steps:
       - uses: actions/checkout@v7
 

@@ -1,0 +1,62 @@
+name: Windows Arm
+
+# Windows on Arm, in a workflow of its own so that its result shows apart from
+# CI's: it is the platform most likely to lack a library (libusb, for one), and
+# a failure here should not mark a release run as failed. Tried on Python 3.14,
+# where every library pyscopegui needs has a ready-made Arm download, so it
+# runs as Arm and not under emulation.
+#
+# It runs for every release tag, every pull request and on demand: Actions tab
+# > Windows Arm > Run workflow, or
+#
+#   gh workflow run windows-arm.yml
+#
+# Nothing waits for it. The steps mirror the test job in ci.yml, less the lint
+# (the same on every platform).
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test on Windows Arm, Python 3.14
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          architecture: arm64
+          cache: pip
+
+      - name: Install
+        run: python -m pip install --upgrade pip && python -m pip install -e ".[dev]"
+
+      - name: Test
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m pytest -q -n auto tests --basetemp="${{ runner.temp }}/pytest"
+
+      - name: Keep the pictures of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures-windows-11-arm
+          path: ${{ runner.temp }}/pytest/**/*.png
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Self test
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m pyscopegui --selftest
