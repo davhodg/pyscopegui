@@ -275,3 +275,9 @@ def test_what_is_for_every_instrument_comes_before_the_line_and_the_rest_after(w
     before, after = order[:line], order[line + 1 :]
     assert set(window.instrument_bar.modes.values()) <= set(before) and bar.position in before
     assert bar.source in after and bar.edge in after and bar.level in after
+
+
+def test_force_is_not_for_an_instrument_that_cannot(window):
+    window.instrument_bar.modes["auto"].click()
+    assert window.instrument.running and not window.instrument_bar.force.isEnabled()
+    assert window.instrument_bar.force.parent() is window.trigger_bar.frame

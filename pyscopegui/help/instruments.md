@@ -48,6 +48,13 @@ newest samples, as a chart recorder does, and **Single** reads one plot's worth 
 Going from **Stop** to one of the others starts from an empty plot, with time counted from
 zero. Going between **Normal** and **Auto** does not: the run carries on.
 
+**Force**, beside them, triggers now, whatever the signal is doing: the capture waited for is
+taken there and then, and the run stops with it on the plot, whether it was **Single**,
+**Normal** or **Auto**. With a lead chosen that has no force trigger, the scopes that follow
+it are triggered but run on until the lead stops. It is for a scope with a force trigger of its own, a
+[Rigol](rigol.md) or a [Tektronix](tektronix.md), running and set up from here, and is
+greyed out otherwise. **Single** pressed again while it waits does the same.
+
 The status bar says which instrument, what it is doing, its sample rate and how many seconds
 are held. The instruments in the pane, and the one chosen, are remembered.
 
@@ -117,7 +124,7 @@ instrument is opened or run.
 ## The trigger
 
 The frame on the toolbar holds the trigger. To the left of its line is what is the same for
-every instrument that is open: the four run buttons, and **Position**. To the right is the
+every instrument that is open: the four run buttons, **Force**, and **Position**. To the right is the
 trigger of the instrument chosen in the Instrument pane. With several open
 it says whose it is -- *Trigger, Rigol* -- and each keeps its own channel, edge and level.
 **Position** is the same for all of them, since they share the plot, and so is **Lead**,
@@ -227,7 +234,9 @@ after the word **Settings**:
 | **Write** | Sends the scope every setting in the pane, whatever it has now |
 
 A run does what **Write** does as it starts, so a knob turned while it was stopped is set
-back. The trigger is the toolbar's, and is sent with the rest; it is not read.
+back. With **Check settings at each run** unticked, a run sends only what was changed in the
+pane since, and a knob turned meanwhile is not noticed until **Read** or **Write**. The
+trigger is the toolbar's, and is sent with the rest; it is not read.
 
 **A setting changed in the pane** is amber until the scope has it. Stopped, that is until
 the next run or **Write**. Running, it is sent between two sweeps and asked back, which

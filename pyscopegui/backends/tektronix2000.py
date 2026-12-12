@@ -33,7 +33,7 @@ from PySide6.QtCore import QObject, QThread, Signal
 
 from pyscopegui.backends import probes, visa
 from pyscopegui.backends.base import AS_SET, Block, Channel, Instrument, Setting
-from pyscopegui.backends.kept import same
+from pyscopegui.backends.kept import CHECK, check_setting, checks, same
 from pyscopegui.core.traffic import traced
 
 CHANNELS = ("CH1", "CH2", "CH3", "CH4")
@@ -326,6 +326,7 @@ def make_settings(channels: int = 4) -> tuple[Setting, ...]:
             needs=("acquire", AVERAGE),
             tip="How many sweeps go into each average.",
         ),
+        check_setting(needs=("read", SET_UP)),
     ]
     for number in range(1, channels + 1):
         group = f"Channel {number}"
@@ -434,6 +435,8 @@ class Settings:
         self.eol = ENDS.get(options.get("eol"), b"\n")
         #: Read what the scope shows, and change nothing on it.
         self.as_is = options.get("read") == AS_IS
+        #: Whether every run looks at how the scope is set, or only opening it does.
+        self.check = checks(options)
         self.time_div = _nearest(options.get("time_div"), TIMES, 1e-3)
         acquire = options.get("acquire")
         self.acquire = acquire if acquire in dict(ACQUISITIONS) else SAMPLE
@@ -551,6 +554,16 @@ def read_back(channels: int = 4) -> tuple[str, ...]:
         *(f"{key}:{what}" for key in CHANNELS[:channels] for what in _CHANNEL_KEYS),
         *_SCOPE_KEYS,
     )
+
+
+#: What the trigger toolbar sets, whatever is chosen there.
+TRIGGER_COMMANDS = (
+    "TRIGGER:MAIN:TYPE",
+    "TRIGGER:MAIN:EDGE:SOURCE",
+    "TRIGGER:MAIN:EDGE:SLOPE",
+    "TRIGGER:MAIN:LEVEL",
+    "TRIGGER:MAIN:MODE",
+)
 
 
 def key_of(command: str) -> str | None:
@@ -786,6 +799,8 @@ class Scope:
         #: two looks. Set from another thread, which is safe for one reference.
         self.wanted: Settings | None = None
         self.wanted_trigger: Trigger | None = None
+        #: Take the sweep waited for now, trigger or none. Set from another thread too.
+        self.forced = False
         self._sent: dict[str, str] = {}
         #: What the scope said it has, when asked: command -> its answer.
         self.said: dict[str, str] = {}
@@ -883,18 +898,47 @@ class Scope:
         self._read_once = False
         self.running = True
         if settings.as_is:
+            # Its knobs are for whoever is at the bench now: what it said before
+            # is no guide to how it is set once it is set up from here again.
+            self._sent.clear()
+            self.said.clear()
             self.read_view()
             self.notes.append(("Reading what the scope shows, with nothing on it changed.", False))
             return
-        # As it is now, in a line or two: it may have been changed at the bench
-        # since, and what it has already is not sent again, a setting at a time.
-        self._take_as_sent(setup(settings, trigger, self.channels))
+        # What it has already is not sent again, a setting at a time. It said how
+        # it is set when it was opened, and is asked only what it has not said:
+        # what is to be caught may be happening now, and asking takes seconds.
+        wanted = setup(settings, trigger, self.channels)
+        missing = [what for what in wanted if what not in self.said]
+        if missing:
+            self.doing("looking at how the scope is set")
+            self._ask_back(missing)
+            self.doing("")
+        self._know_as_sent(wanted)
+        # Changed at the bench since, perhaps: looked at once it is armed.
+        look_after = settings.check and len(missing) < len(wanted)
         if not self._set_up():
             return  # given way to what was asked next
         if self._before is None:
             after = self._link.ask("ACQUIRE:STOPAFTER?")
             self._before = (after, self._link.ask("ACQUIRE:STATE?") in ("1", "RUN"))
         self._arm()
+        if look_after and not self.interrupted():
+            self._look_while_armed()
+
+    def _look_while_armed(self) -> None:
+        """See whether the scope was changed at the bench since it was last asked.
+        If so the sweep it is taking is not the one the pane describes: it is
+        given up, what was changed is sent again, and the scope armed again."""
+        wanted = setup(self.settings, self.trigger, self.channels)
+        self._look_again(list(wanted))
+        if any(what not in self._sent for what in wanted):
+            self._link.write("ACQUIRE:STATE STOP")
+            if self._set_up():
+                self._arm()
+            return
+        self.checked = (self._differences(), True)
+        self.doing("waiting for a sweep")
 
     def _put_back(self) -> None:
         """Leave the scope acquiring as it was found.
@@ -922,6 +966,12 @@ class Scope:
         not kept waiting for the rest. False if it gave way to one of them.
         """
         wanted = setup(self.settings, self.trigger, self.channels)
+        for key in CHANNELS[: self.channels]:
+            probe = f"{key}:PROBE"
+            if probe in wanted and self._sent.get(probe) != wanted[probe]:
+                # The scope moves what it has by the probe: that goes again after it.
+                for moved in (f"{key}:SCALE", f"{key}:POSITION", "TRIGGER:MAIN:LEVEL"):
+                    self._sent.pop(moved, None)
         changed = [(what, to) for what, to in wanted.items() if self._sent.get(what) != to]
         if not changed:
             self.checked = (self._differences(), True)
@@ -947,7 +997,8 @@ class Scope:
                 raise ScopeError(f"Setting {what} to {to}: {exc}") from exc
             self._sent[what] = to
         # Asked back, all together, to say it has them: or which it would not take.
-        self._ask_back([what for what, _to in changed if key_of(what) is not None])
+        # The trigger's too: what it says now is what a later look is held against.
+        self._ask_back([what for what, _to in changed])
         found = self._differences()
         for what, _to in changed:
             if key_of(what) in found:
@@ -980,13 +1031,31 @@ class Scope:
                 continue
             self.said.update(zip(part, (answer.strip() for answer in answers), strict=True))
 
+    def _look_again(self, commands: list[str]) -> None:
+        """Ask how each of these is set, and take one that is not as the scope
+        last said to have been changed at the bench: it is sent again by the
+        next set-up. Held against what the scope said, not what it was sent,
+        which it may have rounded."""
+        before = dict(self.said)
+        self._ask_back(commands)
+        for what in commands:
+            if what not in self.said or self.said[what] != before.get(what):
+                self._sent.pop(what, None)
+
     def _take_as_sent(self, wanted: dict[str, str]) -> None:
         """Ask the scope how each of these is set, and take what it has already
         to have been sent: only what it has otherwise is sent it."""
         self.doing("looking at how the scope is set")
         self._ask_back(list(wanted))
         self.doing("")
-        self._sent = {what: to for what, to in wanted.items() if same(to, self.said.get(what, ""))}
+        self._sent.clear()
+        self._know_as_sent(wanted)
+
+    def _know_as_sent(self, wanted: dict[str, str]) -> None:
+        """Take what the scope has said it has already to have been sent."""
+        for what, to in wanted.items():
+            if same(to, self.said.get(what, "")):
+                self._sent[what] = to
 
     def look(self, settings: Settings, trigger: Trigger, everything: bool = False) -> None:
         """Ask the scope how it is set, and say where that is not as the pane has
@@ -995,9 +1064,11 @@ class Scope:
         if everything:
             asked = list(read_back(self.channels))
         else:
+            # The trigger's too, so that the first run need not ask.
             asked = [what for what in setup(settings, trigger, self.channels) if key_of(what)]
+            asked += ["HORIZONTAL:MAIN:POSITION", *TRIGGER_COMMANDS]
         self.doing("looking at how the scope is set")
-        self._ask_back(asked)
+        self._look_again(asked)
         self.doing("")
         self._heard = self._clock()  # it has just answered: no need to ask who it is
         self.checked = (differences(settings, trigger, self.said, self.channels), False)
@@ -1061,8 +1132,14 @@ class Scope:
             self._read_once = True
             return block
         if self._link.ask("ACQUIRE:STATE?") != "0":
-            return None  # still waiting for its trigger, or still averaging
+            # Still waiting for its trigger, or still averaging. Forced, it is told
+            # at each look until it has its sweep: it takes no notice until it has
+            # what goes before the trigger, and an average wants one for each sweep.
+            if self.forced:
+                self._link.write("TRIGGER FORCE")
+            return None
         block = self._read()
+        self.forced = False
         self._arm()
         return block
 
@@ -1144,7 +1221,7 @@ class Scope:
             return Block(0, rate, data, sweep=True, trigger=at, triggered=True)
         if trigger.source not in data or at is None or not 0 <= at < shortest:
             return Block(0, rate, data, sweep=True)
-        triggered = not trigger.auto or crossed(
+        triggered = not (trigger.auto or self.forced) or crossed(
             data[trigger.source], at, trigger.level, trigger.rising
         )
         return Block(0, rate, data, sweep=True, trigger=at, triggered=triggered)
@@ -1334,6 +1411,8 @@ class Tektronix2000(Instrument):
     def set(self, key: str, value: object) -> None:
         self._options[key] = value
         self.settings = Settings(self._options)
+        if key == CHECK:
+            return  # for the next run: nothing to send, and no sweep to give up
         if self._running and self._scope is not None:
             self._scope.wanted = self.settings
         elif key == "read" and self._is_open and self.keeps_settings:
@@ -1469,6 +1548,7 @@ class Tektronix2000(Instrument):
         self._sweep_rate = 0.0
         # Nothing asked for before now is still waiting: this start carries it all.
         self._scope.wanted = self._scope.wanted_trigger = None
+        self._scope.forced = False
         self._reader.ask("start", self.settings, self._run, self._trigger)
 
     def stop(self) -> None:
@@ -1477,6 +1557,14 @@ class Tektronix2000(Instrument):
         self._running = False
         self._reader.ask("stop")
         self.state_changed.emit(False)
+
+    @property
+    def can_force(self) -> bool:
+        return self._running and self._scope is not None and not self.settings.as_is
+
+    def force_trigger(self) -> None:
+        if self.can_force:
+            self._scope.forced = True
 
     def _on_block(self, run: int, block: Block) -> None:
         if run == self._run and self._running:

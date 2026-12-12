@@ -1310,3 +1310,102 @@ def test_a_scope_just_asked_how_it_is_set_is_not_asked_who_it_is(fake):
     scope.check_there()
     assert fake.sent("*IDN?") == asked + 1, "and is asked once it has been quiet a while"
     scope.close()
+
+
+# --- checked at each run, or only when opened ---------------------------------------------------
+def test_unticked_a_run_sends_only_what_was_changed_here(fake):
+    scope = opened(fake, check=False)
+    scope.look(scope.settings, rigol.Trigger())
+    del fake.heard[:]
+    scope.start(scope.settings, rigol.Trigger("CH1", level=0.5))
+    assert not any(c.startswith(":CHAN") for c in fake.heard), "it has those already"
+    assert fake.state[":TRIG:EDG:LEV"] == "0.5", "the trigger it was not asked about"
+    scope.stop()
+    scope._link.ask("*OPC?")  # it has heard all that came before
+    fake.state[":CHAN1:SCAL"] = "5"  # turned at the bench
+    del fake.heard[:]
+    scope.start(scope.settings, rigol.Trigger("CH1", level=0.5))
+    scope._link.ask("*OPC?")
+    assert fake.heard == [":SING", "*OPC?"]
+    scope.stop()
+    scope.look(scope.settings, rigol.Trigger("CH1", level=0.5))
+    assert scope.checked[0] == {"scale_1": 5.0}
+    scope.start(scope.settings, rigol.Trigger("CH1", level=0.5))
+    assert fake.state[":CHAN1:SCAL"] == "1", "noticed when looked at, and sent again"
+    scope.close()
+
+
+def test_a_probe_changed_has_the_scale_and_level_sent_after_it(fake):
+    scope = opened(fake, check=False)
+    trigger = rigol.Trigger("CH1", level=0.5)
+    scope.start(scope.settings, trigger)
+    scope.stop()
+    del fake.heard[:]
+    scope.start(rigol.Settings({"address": fake.address, "check": False, "probe_1": 1}), trigger)
+    probe = fake.heard.index(":CHAN1:PROB 1")
+    assert probe < fake.heard.index(":CHAN1:SCAL 1")
+    assert probe < fake.heard.index(":CHAN1:OFFS 0")
+    assert probe < fake.heard.index(":TRIG:EDG:LEV 0.5")
+    scope.close()
+
+
+def test_the_check_is_the_same_setting_on_both_scopes_and_on_unless_unticked():
+    from pyscopegui.backends import tektronix2000 as tek
+
+    ours, theirs = (next(s for s in module.SETTINGS if s.key == "check") for module in (rigol, tek))
+    assert (ours.label, ours.tip, ours.default) == (theirs.label, theirs.tip, True)
+    assert rigol.Settings({}).check and not rigol.Settings({"check": False}).check
+
+
+# --- forced ---------------------------------------------------------------------------------
+def test_a_forced_sweep_is_taken_with_nothing_to_trigger_on(fake):
+    fake.triggers = False
+    scope = opened(fake, time_div=1e-6)
+    scope.start(scope.settings, rigol.Trigger("CH1", auto=False))
+    assert scope.poll() is None and fake.sent(":TFOR") == 0
+    scope.forced = True
+    block = sweep_of(scope)
+    assert block.trigger == 600 and not block.triggered
+    for _ in range(5):
+        assert scope.poll() is None
+    assert fake.sent(":TFOR") == 1, "the one sweep only"
+    scope.close()
+
+
+def test_forced_it_is_given_time_for_what_goes_before_the_trigger(fake):
+    fake.triggers = False
+    clock = Clock()
+    settings = rigol.Settings({"address": fake.address, "time_div": 1.0})
+    scope = rigol.Scope(settings, clock=clock)
+    scope.open()
+    scope.start(settings, rigol.Trigger("CH1", position=0.5, auto=False))
+    scope.forced = True
+    clock.now = 5.9
+    scope.poll()
+    scope._link.ask("*OPC?")
+    assert fake.sent(":TFOR") == 0, "half of twelve seconds goes before it"
+    clock.now = 6.1
+    scope.poll()
+    scope._link.ask("*OPC?")
+    assert fake.sent(":TFOR") == 1
+    scope.close()
+
+
+def test_force_is_offered_while_it_runs_and_takes_the_sweep(scope_window, fake, app):
+    window = scope_window
+    fake.triggers = False
+    force = window.instrument_bar.force
+    assert not force.isEnabled() and not window.force_trigger()
+    window.instrument_view.open.click()
+    wait_for(app, lambda: window.instrument.is_open)
+    box = window.trigger_bar.source
+    box.setCurrentIndex(box.findData("CH1"))
+    box.activated.emit(box.currentIndex())
+    window.instrument_bar.modes["normal"].click()
+    assert force.isEnabled()
+    force.click()
+    assert window.instrument_bar.mode() == "single"
+    wait_for(app, lambda: window.acquisition.sweep is not None)
+    wait_for(app, lambda: not window.instrument.running)
+    assert window.instrument_bar.mode() == "stop", "it stops with what it took"
+    assert not force.isEnabled()

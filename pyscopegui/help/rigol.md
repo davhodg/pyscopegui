@@ -56,7 +56,8 @@ the place of the last, and there is no history either side of it to go back over
 
 The trigger toolbar and the four run buttons are handed to the scope. **Normal** waits for a
 trigger for as long as it takes. **Auto** waits a little longer than one screen and then
-has the scope take the sweep anyway. **Single** takes one sweep and stops. With no trigger
+has the scope take the sweep anyway. **Single** takes one sweep and stops. **Force** has it
+take the sweep waited for now, and the run stops with it. With no trigger
 chosen, sweeps are taken one after another.
 
 The trigger's [types](instruments.md) are the scope's own:
@@ -139,6 +140,7 @@ run, since the knobs may have been turned in between.
 | Reading | The screen, or the memory: see above |
 | Time | Seconds a division, of the twelve across the screen |
 | Acquisition | How each point is made from the samples taken: see below |
+| Check settings at each run | Put the scope as the pane says at every run, or only look when it is opened: see below |
 | Enabled | Whether the channel is on, and read. Read as it is, the scope's own switches say |
 | Scale | Volts a division, of the eight up the screen, with the probe counted |
 | Offset | Moves nought volts up or down the screen |
@@ -166,7 +168,10 @@ the memory at full bandwidth has noise in it that a slower scope never sees. The
 limit and High resolution are the two things that take it out.
 
 Set up from here, pyscopegui sets the scope up from this pane when a run starts, so the
-knobs on the scope are overridden for these settings. Everything else -- memory depth, and a signal generator
+knobs on the scope are overridden for these settings. With **Check settings at each run**
+unticked, a run sends only what was changed in pyscopegui since the last: the trace comes a
+little sooner, and a knob turned at the scope is left as it is, and not noticed, until
+**Read** or **Write** is pressed. Everything else -- memory depth, and a signal generator
 if the scope has one -- stays as the scope has it.
 
 When the scope is opened it is asked how it is set, and a setting it has otherwise than the

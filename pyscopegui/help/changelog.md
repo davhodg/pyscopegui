@@ -9,8 +9,22 @@ since the last version, and comes out in the next one.
 
 ## [Unreleased]
 
+### Added
+
+- **Force**, beside the run buttons: a Tektronix or a Rigol set up from here takes the sweep it
+  is waiting for there and then, trigger or none, and stops. **Single** pressed again while it waits does
+  the same, and so does `force()` in the Python Console.
+- **Check settings at each run**, for a Tektronix and a Rigol: unticked, the scope is asked
+  how it is set once, when it is opened, and a run sends only what was changed in pyscopegui
+  since, so a trace comes sooner, over a serial port above all.
+
 ### Fixed
 
+- A Tektronix set up from here waits for its trigger as soon as a run is started. It
+  was first asked how it is set, which over a serial port took long enough to miss what
+  **Single** was pressed for; it is now asked while it waits.
+- A channel's scale and offset, and the trigger's level, are sent again after its probe is
+  changed on a Rigol or a Tektronix, which moves them by the probe itself.
 - `--selftest` passes on Windows on ARM64. It asked for pyvisa-py's USB, which will not load
   without a libusb, and none comes with pyscopegui there.
 

@@ -82,6 +82,12 @@ and the four run buttons are handed to the scope. **Normal** waits for a trigger
 long as it takes; **Auto** lets the scope give up waiting, as its own Auto does;
 **Single** takes one sweep and stops.
 
+**To take a trace when you choose**, press **Single**, and then **Force** -- or **Single**
+again -- when you want the trace: the scope is made to trigger there and then, whether the
+signal met the trigger or not. The trace is of that moment, with the trigger where it sits
+across the plot. **Force** works in **Normal** too, and the run stops there as well. With the
+trigger's source at none, **Single** alone is enough.
+
 While it takes sweeps the scope is stopping after each one, so its own screen holds still
 while a sweep is read and moves on only when the next is taken. That is the scope waiting
 to be read, not a fault. When the run is stopped, or the scope closed, it is put back to
@@ -125,6 +131,7 @@ trigger.
 | Time | Seconds a division, of the ten across the screen |
 | Acquisition | Sample, peak detect, or an average of several sweeps |
 | Averages | How many sweeps go into each average: 4, 16, 64 or 128 |
+| Check settings at each run | Ask the scope how it is set as each run starts, or only when it is opened: see below |
 | Enabled | When setting up, whether the channel is on, and read. Read as it is, the scope's own switches say |
 | Scale | Volts a division, of the eight up the screen, with the probe counted |
 | Offset | Moves nought volts up or down the screen |
@@ -140,9 +147,16 @@ taken up between two sweeps.
 When the scope is opened it is asked how it is set, and a setting it has otherwise than the
 pane is amber. **Read**, beside **Open**, takes the scope's settings into the pane, and
 **Write** sends it the pane's. The scope is asked how it is set ten questions to a line, a
-line or two in all, and only what it has otherwise is sent it, a setting at a time. A run
-does the same as it starts. A change made in
-the pane is amber until the scope has it. See
+few lines in all, and a run sends it only what it has otherwise, a setting at a time.
+
+**Check settings at each run** has every run ask again, in case something was changed at the
+scope since. The scope is waiting for its trigger by then, so nothing is missed by asking: if
+something was changed, it is put back as the pane has it and the sweep is taken afresh.
+Without it the scope is asked once, when it is opened, and the trace comes sooner, which on
+a serial port shows. A knob turned since is then not noticed until **Read** or **Write** is
+pressed, though the plot's volts and seconds are still right: each sweep says its own.
+
+A change made in the pane is amber until the scope has it. See
 [A scope with knobs of its own](instruments.md).
 
 Soft flagging is not offered. A waveform is sent as bytes, any of which soft flagging

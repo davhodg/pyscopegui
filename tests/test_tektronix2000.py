@@ -177,6 +177,8 @@ class FakePort:
             self._say(said)
         elif what in self.refuses:
             pass  # kept as it was
+        elif command == "TRIGGER FORCE":
+            self.acquiring = False  # the one sweep it was waiting to take is in
         elif what == "ACQUIRE:STATE" and to == "RUN":
             self.acquiring = True
         elif what == "ACQUIRE:STATE" and to == "STOP":
@@ -1367,4 +1369,157 @@ def test_a_scope_just_asked_how_it_is_set_is_not_asked_who_it_is(port):
     clock.now += tek.CHECK_S
     scope.check_there()
     assert port.sent("*IDN?") == asked + 1, "and is asked once it has been quiet a while"
+    scope.close()
+
+
+# --- a trace on request ---------------------------------------------------------------------
+def test_a_second_run_arms_the_scope_before_asking_how_it_is_set(port):
+    scope = opened(port)
+    trigger = tek.Trigger("CH1", level=1.0, auto=False)
+    scope.start(scope.settings, trigger)
+    scope.stop()
+    del port.heard[:]
+    scope.start(scope.settings, trigger)
+    armed = port.heard.index("ACQUIRE:STATE RUN")
+    assert armed < port.heard.index("CH1:SCALE?")
+    assert port.sent("ACQUIRE:STATE RUN") == 1 and port.sent("ACQUIRE:STATE STOP") == 0
+    scope.close()
+
+
+def test_a_level_the_scope_rounds_is_not_taken_for_one_changed_at_the_bench(port):
+    scope = opened(port)
+    trigger = tek.Trigger("CH1", level=1.23, auto=False)
+    port.state["TRIGGER:MAIN:LEVEL"] = "1.24E0"
+    port.refuses.add("TRIGGER:MAIN:LEVEL")
+    scope.start(scope.settings, trigger)
+    scope.stop()
+    del port.heard[:]
+    scope.start(scope.settings, trigger)
+    assert port.sent("ACQUIRE:STATE RUN") == 1 and port.sent("*OPC?") == 0
+    scope.close()
+
+
+@pytest.mark.parametrize("looked", [False, True])
+def test_a_trigger_changed_at_the_bench_is_put_back_and_the_sweep_taken_afresh(port, looked):
+    port.takes_sweeps = False
+    scope = opened(port)
+    trigger = tek.Trigger("CH1", level=1.0, auto=False)
+    scope.start(scope.settings, trigger)
+    scope.stop()
+    port.state["TRIGGER:MAIN:LEVEL"] = "3"
+    port.state["CH1:SCALE"] = "5"
+    if looked:
+        scope.look(scope.settings, trigger)
+    scope.start(scope.settings, trigger)
+    assert port.state["TRIGGER:MAIN:LEVEL"] == "1" and port.state["CH1:SCALE"] == "1"
+    assert port.acquiring and port.asked_mid_sweep == 0
+    scope.close()
+
+
+def test_a_forced_sweep_is_taken_with_nothing_to_trigger_on(port):
+    port.takes_sweeps = False
+    scope = opened(port)
+    scope.start(scope.settings, tek.Trigger("CH1", level=3.9, auto=False))
+    assert scope.poll() is None and port.sent("TRIGGER FORCE") == 0
+    scope.forced = True
+    block = sweep_of(scope)
+    assert port.sent("TRIGGER FORCE") == 1
+    assert block.trigger is not None and not block.triggered, "the signal was not there"
+    assert scope.poll() is None and port.sent("TRIGGER FORCE") == 1, "the one sweep only"
+    scope.close()
+
+
+@pytest.mark.parametrize("mode", ["normal", "auto"])
+def test_force_takes_one_trace_and_stops(scope_window, port, app, mode):
+    window = scope_window
+    port.takes_sweeps = False
+    window.instrument_view.open.click()
+    box = window.trigger_bar.source
+    box.setCurrentIndex(box.findData("CH1"))
+    box.activated.emit(box.currentIndex())
+    window.instrument_bar.modes[mode].click()
+    wait_for(app, lambda: port.acquiring)
+    window.instrument_bar.force.click()
+    wait_for(app, lambda: not window.instrument.running)
+    assert window.acquisition.sweep is not None
+    assert window.instrument_bar.mode() == "stop"
+
+
+def test_single_pressed_again_takes_the_trace_now(scope_window, port, app):
+    window = scope_window
+    port.takes_sweeps = False
+    window.instrument_view.open.click()
+    box = window.trigger_bar.source
+    box.setCurrentIndex(box.findData("CH1"))
+    box.activated.emit(box.currentIndex())
+    single = window.instrument_bar.modes["single"]
+    single.click()
+    wait_for(app, lambda: port.state.get("ACQUIRE:STOPAFTER") == "SEQUENCE")
+    assert window.instrument.running and window.acquisition.sweep is None
+    assert window.instrument_bar.force.isEnabled()
+    single.click()
+    wait_for(app, lambda: window.acquisition.sweep is not None)
+    wait_for(app, lambda: not window.instrument.running)
+    assert window.instrument_bar.mode() == "stop"
+
+
+def test_once_looked_at_the_first_run_is_armed_without_asking(port):
+    scope = opened(port, check=False)
+    scope.look(scope.settings, tek.Trigger())
+    del port.heard[:]
+    scope.start(scope.settings, tek.Trigger("CH1", level=1.0, auto=False))
+    armed = port.heard.index("ACQUIRE:STATE RUN")
+    assert "CH1:SCALE?" not in port.heard and armed == len(port.heard) - 1
+    assert port.state["TRIGGER:MAIN:LEVEL"] == "1" and port.state["SELECT:CH1"] == "ON"
+    scope.close()
+
+
+def test_unticked_a_run_does_not_ask_how_the_scope_is_set(port):
+    scope = opened(port, check=False)
+    scope.start(scope.settings, tek.Trigger())
+    scope.stop()
+    port.state["CH1:SCALE"] = "5"  # turned at the bench
+    port.lines_together = 0
+    scope.start(scope.settings, tek.Trigger())
+    assert port.lines_together == 0 and port.state["CH1:SCALE"] == "5"
+    scope.stop()
+    scope.write(scope.settings, tek.Trigger())
+    assert port.state["CH1:SCALE"] == "1", "Write looks, whatever is ticked"
+    scope.close()
+
+
+def test_read_as_it_is_in_between_it_is_asked_again_even_unticked(port):
+    scope = opened(port, check=False)
+    settings = scope.settings
+    scope.start(settings, tek.Trigger())
+    scope.stop()
+    scope.start(tek.Settings({"port": "COM9", "read": "asis"}), tek.Trigger())
+    scope.stop()
+    port.state["CH1:SCALE"] = "5"
+    scope.start(settings, tek.Trigger())
+    assert port.state["CH1:SCALE"] == "1"
+    scope.close()
+
+
+def test_the_check_is_on_unless_unticked_and_changing_it_gives_up_no_sweep(scope_window, port, app):
+    assert tek.Settings({}).check and not tek.Settings({"check": False}).check
+    window = scope_window
+    port.takes_sweeps = False
+    window.set_mode("auto")
+    wait_for(app, lambda: port.state.get("ACQUIRE:STOPAFTER") == "SEQUENCE")
+    window.instrument_view.controls["check"].click()
+    assert window.instrument.running and not window.instrument.settings.check
+    assert window.instrument._scope.wanted is None
+
+
+def test_a_probe_changed_has_the_scale_and_level_sent_after_it(port):
+    scope = opened(port, check=False)
+    trigger = tek.Trigger("CH1", level=0.5)
+    scope.start(scope.settings, trigger)
+    scope.stop()
+    del port.heard[:]
+    scope.start(tek.Settings({"port": "COM9", "check": False, "probe_1": 1}), trigger)
+    probe = port.heard.index("CH1:PROBE 1")
+    assert probe < port.heard.index("CH1:SCALE 1") < port.heard.index("TRIGGER:MAIN:LEVEL 0.5")
+    assert probe < port.heard.index("CH1:POSITION 0")
     scope.close()

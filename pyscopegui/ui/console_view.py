@@ -52,7 +52,7 @@ BANNER = """pyscopegui console -- Python {ver}
   add("rigol1000z")          add an instrument      choose(name)  which one the rest are about
   open() / close()           connect, let go        set(key, value) / get(key)  its settings
   run("auto") / stop()       the run buttons        single(timeout=30)  one capture, waited for
-  read()                     Read, for a scope read as it is
+  force()                    trigger now            read()  Read, for a scope read as it is
   trigger("CH1", level=0.5, rising=True, position=0.5)
   channels()                 every channel's name   data("Rigol CH1")  (times, samples)
   rename("CH1", "5V rail")   a name of its own, shown as 5V rail (CH1); "" puts it back

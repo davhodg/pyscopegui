@@ -336,10 +336,13 @@ class MainWindow(QMainWindow):
         self.instrument_bar = InstrumentBar(self.ctx)
         self.addToolBar(self.instrument_bar)
         self.instrument_bar.add_requested.connect(self.add_instrument)
-        self.instrument_bar.mode_requested.connect(self.set_mode)
+        self.instrument_bar.mode_requested.connect(self._on_mode_pressed)
         self.instrument_bar.read_requested.connect(self.read_once)
+        self.instrument_bar.force_requested.connect(self.force_trigger)
         self.trigger_bar = TriggerBar(
-            self.session, self.ctx, modes=tuple(self.instrument_bar.modes.values())
+            self.session,
+            self.ctx,
+            modes=(*self.instrument_bar.modes.values(), self.instrument_bar.force),
         )
         self.addToolBar(self.trigger_bar)
         self.session.channels_changed.connect(self._show_trigger_sources)
@@ -987,6 +990,35 @@ class MainWindow(QMainWindow):
         self._update_status()
 
     @Slot(str)
+    def _on_mode_pressed(self, mode: str) -> None:
+        """A run button was pressed. Single, pressed again while it waits, is Force."""
+        waiting = any(u.running and u.acquisition.mode == SINGLE for u in self._in_use())
+        if mode == SINGLE and waiting and self.force_trigger():
+            return
+        self.set_mode(mode)
+
+    @Slot()
+    def force_trigger(self) -> bool:
+        """Have every instrument that can be made to trigger do so now, and stop
+        with what it took, as Single does. Whether any could."""
+        able = [unit for unit in self._in_use() if unit.instrument.can_force]
+        lead = self.session.lead if self.session.lead in self.session.units else None
+        leads = lead is None or any(unit.name == lead for unit in able)
+        for unit in able:
+            # One following a lead that cannot be forced runs on: it stops with the lead.
+            if leads and unit.acquisition.mode != SINGLE:
+                unit.acquisition.set_mode(SINGLE)
+            unit.instrument.force_trigger()
+        running = [unit for unit in self._in_use() if unit.running]
+        if able and all(unit.acquisition.mode == SINGLE for unit in running):
+            self._show_mode(SINGLE)
+        return bool(able)
+
+    def _show_force(self) -> None:
+        """Offer Force while there is an instrument running that can be made to trigger."""
+        self.instrument_bar.force.setEnabled(any(u.instrument.can_force for u in self._in_use()))
+
+    @Slot(str)
     def set_mode(self, mode: str) -> None:
         """Stop, or run as Single, Normal or Auto: every instrument that is open, and the
         one chosen, which is opened if it is not."""
@@ -1549,6 +1581,7 @@ class MainWindow(QMainWindow):
 
     def _update_status(self) -> None:
         self._update_memory()
+        self._show_force()
         units = self._in_use()
         if not self._added:
             self.status.setText(

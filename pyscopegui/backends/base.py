@@ -329,6 +329,17 @@ class Instrument(QObject):
         edge otherwise. An instrument that streams is triggered by
         pyscopegui, and need do nothing here."""
 
+    @property
+    def can_force(self) -> bool:
+        """Whether force_trigger would do anything now: a scope with a force
+        trigger of its own, running, whose trigger is set from here."""
+        return False
+
+    def force_trigger(self) -> None:
+        """Take the sweep being waited for now, though no trigger has come, as
+        the scope's own Force does. Only while ``can_force``. Stopping once it
+        has come is for whoever runs the instrument."""
+
     def diagnostics(self) -> list[str]:
         """What Help > Diagnostics says of it beyond what every instrument has:
         its library, what it said it is, how it is keeping up. Lines of text;

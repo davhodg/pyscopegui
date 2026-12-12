@@ -39,7 +39,7 @@ from PySide6.QtCore import QObject, QThread, Signal
 
 from pyscopegui.backends import probes, visa
 from pyscopegui.backends.base import AS_SET, Block, Channel, Instrument, Setting
-from pyscopegui.backends.kept import same
+from pyscopegui.backends.kept import CHECK, check_setting, checks, same
 from pyscopegui.core.traffic import traced
 from pyscopegui.core.triggers import (
     BETWEEN,
@@ -258,6 +258,7 @@ def make_settings() -> tuple[Setting, ...]:
                 + _ONLY_SET_UP
             ),
         ),
+        check_setting(needs=("control", SET_UP)),
     ]
     for number in range(1, len(CHANNELS) + 1):
         group = f"Channel {number}"
@@ -351,6 +352,8 @@ class Settings:
         self.memory = options.get("read") == MEMORY
         #: Read what the scope shows, as it was set up at the bench, and change nothing.
         self.as_is = options.get("control") == AS_IS
+        #: Whether every run sends it all, or only what was changed here since.
+        self.check = checks(options)
         self.time_div = _nearest(options.get("time_div"), TIMES, 1e-3)
         acquire = options.get("acquire")
         self.acquire = acquire if acquire in dict(ACQUISITIONS) else "NORM"
@@ -777,6 +780,8 @@ class Scope:
         #: two looks. Set from another thread, which is safe for one reference.
         self.wanted: Settings | None = None
         self.wanted_trigger: Trigger | None = None
+        #: Take the sweep waited for now, trigger or none. Set from another thread too.
+        self.forced = False
         #: Asked during a long read: whether to give it up.
         self.interrupted = lambda: False
         self._sent: dict[str, str] = {}
@@ -786,6 +791,7 @@ class Scope:
         #: listening: (differences, whether it was sent something). None once said.
         self.checked: tuple[dict[str, object], bool] | None = None
         self._armed_at = 0.0
+        #: Whether it has been told to trigger since it was armed.
         self._forced = False
         self._said_reading = False
         #: Whether the scope's beeper was on before it was silenced here.
@@ -852,9 +858,10 @@ class Scope:
             self.running = True
             self.notes.append(("Reading what the scope shows, with nothing on it changed.", False))
             return
-        # All of it, whatever was sent before: it may have been changed at the
-        # bench since.
-        self._sent.clear()
+        if settings.check:
+            # All of it, whatever was sent before: it may have been changed at
+            # the bench since.
+            self._sent.clear()
         self._set_up()
         self.running = True
         self._arm()
@@ -864,7 +871,15 @@ class Scope:
         for command in READ_BACK:
             self.said[command] = self._link.ask(command + "?")
         self._heard = self._clock()  # it has just answered: no need to ask who it is
-        self.checked = (differences(settings, trigger, self.said), False)
+        found = differences(settings, trigger, self.said)
+        # What it has already need not be sent it. The trigger's it is not asked
+        # about, so that is sent with the next set-up whatever it was.
+        self._sent = {
+            what: to
+            for what, to in setup(settings, trigger).items()
+            if what in READ_BACK and key_of(what) not in found
+        }
+        self.checked = (found, False)
 
     def write(self, settings: Settings, trigger: Trigger) -> None:
         """Send every one of the pane's settings, whatever was sent before."""
@@ -891,6 +906,19 @@ class Scope:
     def _set_up(self) -> None:
         """Send whatever of the setup is not what was last sent."""
         wanted = setup(self.settings, self.trigger)
+        for key in CHANNELS:
+            name = ":CHAN" + key[2:]
+            if (
+                name + ":PROB" in wanted
+                and self._sent.get(name + ":PROB") != wanted[name + ":PROB"]
+            ):
+                # The scope moves what it has by the probe: that goes again after it,
+                # and so do the trigger's levels.
+                for what in list(self._sent):
+                    if what in (name + ":SCAL", name + ":OFFS") or (
+                        "TRIG" in what and "LEV" in what
+                    ):
+                        del self._sent[what]
         changed = [(what, to) for what, to in wanted.items() if self._sent.get(what) != to]
         for what, to in _in_order(changed, wanted):
             # A pattern's level is said of a channel: "...:LEV CHAN1,0.5".
@@ -968,12 +996,11 @@ class Scope:
             return None
         if self._link.ask(":TRIG:STAT?") != "STOP":
             trigger = self.trigger
-            give_up = AUTO_S + ACROSS * self.settings.time_div
-            if (
-                (trigger.auto or not waits(self.settings, trigger))
-                and not self._forced
-                and (waited > give_up)
-            ):
+            screen = ACROSS * self.settings.time_div
+            gives_up = trigger.auto or not waits(self.settings, trigger)
+            # Asked for, it is told once it has had time for what goes before the trigger.
+            asked = self.forced and waited > trigger.position * screen
+            if not self._forced and (asked or (gives_up and waited > AUTO_S + screen)):
                 self._link.write(":TFOR")
                 self._forced = True
             return None
@@ -986,6 +1013,7 @@ class Scope:
                 # It stopped with nothing taken, and is not going to take it now.
                 self._arm()
             return None
+        self.forced = False
         self._arm()
         return block
 
@@ -1294,6 +1322,8 @@ class Rigol1000Z(Instrument):
     def set(self, key: str, value: object) -> None:
         self._options[key] = value
         self.settings = Settings(self._options)
+        if key == CHECK:
+            return  # for the next run: nothing to send, and no sweep to give up
         if self._running and self._scope is not None:
             self._scope.wanted = self.settings
         elif key == "control" and self._is_open and self.keeps_settings:
@@ -1439,6 +1469,7 @@ class Rigol1000Z(Instrument):
         self._sweep_rate = 0.0
         # Nothing asked for before now is still waiting: this start carries it all.
         self._scope.wanted = self._scope.wanted_trigger = None
+        self._scope.forced = False
         self._reader.ask("start", self.settings, self._run, self._trigger)
 
     def stop(self) -> None:
@@ -1447,6 +1478,14 @@ class Rigol1000Z(Instrument):
         self._running = False
         self._reader.ask("stop")
         self.state_changed.emit(False)
+
+    @property
+    def can_force(self) -> bool:
+        return self._running and self._scope is not None and not self.settings.as_is
+
+    def force_trigger(self) -> None:
+        if self.can_force:
+            self._scope.forced = True
 
     def _on_block(self, run: int, block: Block) -> None:
         if run == self._run and self._running:

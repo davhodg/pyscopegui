@@ -44,6 +44,7 @@ is taken.
 | `set(key, value)`, `get(key)` | One of its settings, by the name it is saved under: `set("scale_1", 0.5)` |
 | `run("auto")`, `stop()` | The run buttons: `"auto"`, `"normal"`, `"single"` or `"stop"` |
 | `single(timeout=30)` | Presses **Single** and waits until every instrument has its capture. False if none came in time |
+| `force()` | Presses **Force**: a scope that can be made to trigger does so now, and stops with that trace. `run("single")` first, then this when the moment comes. False if none could |
 | `read()` | **Read**, for a scope read as it is, and waits for it |
 | `trigger("CH1", level=0.5, rising=True, position=0.5)` | The chosen instrument's trigger. `None` for no trigger |
 | `channels()` | Every channel's name, as the plot gives it |

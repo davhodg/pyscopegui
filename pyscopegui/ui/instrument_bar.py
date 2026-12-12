@@ -33,6 +33,12 @@ READ_TIP = (
     "Read what the instrument shows, once, with nothing on it changed.\n"
     "Auto reads it over and over."
 )
+FORCE_TIP = (
+    "Trigger now, whatever the signal is doing: the capture waited for is\n"
+    "taken there and then, and the run stops, in Normal and Auto too.\n"
+    "For a scope that has a force trigger of its own,\n"
+    "a Rigol or a Tektronix, while it runs set up from here."
+)
 #: Said under Single and Normal when there is no trigger for them to wait for.
 NO_TRIGGER_TIP = (
     "\n\nNot for an instrument read as it is, which has no trigger here to wait for:\n"
@@ -44,7 +50,8 @@ BUTTONS = {
     SINGLE: (
         "Single",
         "Wait for one trigger, show what is either side of it, and stop.\n"
-        "With no trigger chosen: read one plot's worth, and stop.",
+        "With no trigger chosen: read one plot's worth, and stop.\n"
+        "Pressed again while it waits, it does what Force does.",
     ),
     NORMAL: (
         "Normal",
@@ -64,6 +71,8 @@ class InstrumentBar(QToolBar):
     add_requested = Signal(str)
     #: One of the modes in pyscopegui.core.acquire.
     mode_requested = Signal(str)
+    #: Trigger now, every instrument that can be made to.
+    force_requested = Signal()
     #: Read what the instrument chosen shows, once.
     read_requested = Signal()
 
@@ -107,6 +116,12 @@ class InstrumentBar(QToolBar):
             self._group.addButton(button)
             self.modes[mode] = button
 
+        self.force = QToolButton()
+        self.force.setText("Force")
+        self.force.setToolTip(FORCE_TIP)
+        self.force.setEnabled(False)
+        self.force.clicked.connect(lambda _on=False: self.force_requested.emit())
+
         self.read = icons.beside(QToolButton(), icons.READ)
         self.read.setText("Read")
         self.read.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
@@ -119,7 +134,7 @@ class InstrumentBar(QToolBar):
         # what is on it. Only for an instrument that is read as it is.
         self._read_action = self.addWidget(self.read)
         self._read_action.setVisible(False)
-        # The four run buttons are made and answered for here, and shown in
+        # The four run buttons, and Force, are made and answered for here, and shown in
         # the trigger toolbar's frame: they are how a trigger is waited for.
         self.set_mode(STOP)
 

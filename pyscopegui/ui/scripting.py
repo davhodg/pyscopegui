@@ -97,6 +97,7 @@ class Scripting:
                     "run",
                     "stop",
                     "single",
+                    "force",
                     "read",
                     "wait",
                     "trigger",
@@ -244,6 +245,14 @@ class Scripting:
         if not done:
             window.set_mode(STOP)
         return done
+
+    def force(self) -> bool:
+        """Press Force: have every scope that can be made to trigger do so now, and stop.
+
+        False if none could: none running, or none with a force trigger of its
+        own. ``run("single")``, then ``force()`` when the moment comes.
+        """
+        return self._window.force_trigger()
 
     def read(self, timeout: float = 120.0) -> bool:
         """Read what an instrument read as it is shows, once, and wait for it: Read."""
