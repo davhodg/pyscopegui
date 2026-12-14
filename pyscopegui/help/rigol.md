@@ -24,8 +24,8 @@ Instrument pane, says which.
 Nothing needs installing. Plug the scope into the network, and on the scope press **Utility > IO > LAN Conf** to see
 the address it was given. Put that in **Address** in the Instrument pane -- `192.168.1.50`
 -- and press **Open**. The [Event Log](event-log.md) says which scope answered. The box is
-amber while what is typed in it has not been taken up yet: Enter, leaving the box, **Open**
-or a run button takes it up.
+amber while what is typed in it has not been applied yet: Enter, leaving the box, **Open**
+or a run button applies it.
 
 A scope plugged straight into the computer with one cable works too: leave *Auto IP* on in
 the same menu, and both ends give themselves an address starting `169.254`.
@@ -149,7 +149,7 @@ run, since the knobs may have been turned in between.
 | Probe | What is on the end of the channel: a voltage probe, 1x to 1000x, or a current probe. See [Probes](instruments.md) |
 | Sensitivity | For a current probe: volts it gives an amp. The channel is then in amps |
 
-**Control**, **Reading** and **Enabled** start the run again. The rest are taken up between
+**Control**, **Reading** and **Enabled** start the run again. The rest are applied between
 two sweeps, and are used only when the scope is set up from here.
 
 **Acquisition** is the scope's own *Acquire > Mode*:

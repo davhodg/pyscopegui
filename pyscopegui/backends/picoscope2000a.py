@@ -1154,7 +1154,7 @@ class Stream(pico.Stream):
             if trigger is not None:
                 self.trigger = trigger
             if wanted is not None:
-                self._take_up_between_blocks(wanted)
+                self._apply_between_blocks(wanted)
         if not self._block_pending:
             self._arm()
             return None
@@ -1166,11 +1166,11 @@ class Stream(pico.Stream):
         self._block_pending = False
         return self._read_block()
 
-    def _take_up_between_blocks(self, wanted: Settings) -> None:
-        super()._take_up_between_blocks(wanted.for_scope(self.channels, self.digital))
+    def _apply_between_blocks(self, wanted: Settings) -> None:
+        super()._apply_between_blocks(wanted.for_scope(self.channels, self.digital))
 
-    def _take_up(self, wanted: Settings) -> None:
-        super()._take_up(wanted.for_scope(self.channels, self.digital))
+    def _apply(self, wanted: Settings) -> None:
+        super()._apply(wanted.for_scope(self.channels, self.digital))
 
     def _read_block(self) -> Block | None:
         samples = self._block_samples
@@ -1322,7 +1322,7 @@ class Stream(pico.Stream):
         # Taken and cleared in one step: it is set from the GUI thread.
         wanted, self.wanted = self.wanted, None
         if wanted is not None:
-            self._take_up(wanted)
+            self._apply(wanted)
         self._arrived, self._over = {}, 0
         status = self._library.ps2000aGetStreamingLatestValues(self._handle, self._callback, None)
         if status in GONE:

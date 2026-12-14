@@ -53,6 +53,9 @@ the PicoScope on the range that holds eight divisions of the scale chosen:
 | 2 V/div | ±10 V |
 | 5 V/div | ±20 V |
 
+The **Scale** list, opened, says both, with the probe counted: *1 V/div (±5 V)*, and through a 10x
+probe *10 V/div (±50 V)*. A signal beyond what is in brackets is cut off.
+
 **Probe** is what is on the end of the channel: a voltage probe, as the switch on it says --
 1x to 1000x -- or a current probe. The scope cannot tell, so say it here, and what it reads
 is multiplied to be what is at the probe's tip. The scales offered have the probe counted:
@@ -185,7 +188,7 @@ signal at 2 V/div, which is the ±10 V range, is measured in about twenty-six st
 looks like a staircase; at 200 or 500 mV/div it is smooth. A signal larger than the range
 is clipped at the range.
 
-A scale, a probe or the coupling is taken up as the scope runs: reading stops for a moment while it
+A scale, a probe or the coupling is applied as the scope runs: reading stops for a moment while it
 is set, drawn as a gap in the plot, and what was on the plot is kept. Until it is, the
 setting is amber in the pane. **Reading**, the
 sample rate, the block length and **Enabled** change what the samples are, so they start the
@@ -290,7 +293,7 @@ less of it may be in the range. So for 3 V to 4 V, the useful setting is the sma
 whose range takes an offset of about 3.5 V.
 
 **Offset** is offered once the scope is open, and only if it has one: not every model does,
-and the 2202 to 2205A have none at all. It is taken up as the scope runs, and the
+and the 2202 to 2205A have none at all. It is applied as the scope runs, and the
 channel list says it beside the scale.
 
 ### Logic inputs
@@ -310,7 +313,7 @@ when streaming pyscopegui finds its edge, and when reading blocks the scope does
 A port is held as the scope sends it, its eight inputs together in a byte a sample, and each
 input is read out of it only where it is looked at: all sixteen take two bytes a sample.
 
-A threshold is taken up as the scope runs. Switching a port on or off changes what the
+A threshold is applied as the scope runs. Switching a port on or off changes what the
 channels are, so it starts the run again.
 
 ### Streaming faster

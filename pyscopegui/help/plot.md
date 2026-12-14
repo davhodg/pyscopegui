@@ -71,7 +71,8 @@ A scale much bigger than the signal reads it in coarse steps: an 8-bit scope has
 the bottom of its range to the top, so a signal that reaches a fifth of the range is read in
 about fifty. When a finer scale would hold the signal with room to spare, the Event Log
 names the finest that would, and so does the tip of how the channel is set up in the list:
-*A reaches 11% of its ±10 V range: 500 mV/div would read it in finer steps.* It is said once
+*A reaches 11% of its range at 2 V/div (±10 V): 500 mV/div (±2 V) would read it in finer
+steps.* It is said once
 for each scale, and the scale is never changed for you.
 
 Only a signal is a reason for a finer scale, and not the noise of an input with nothing on

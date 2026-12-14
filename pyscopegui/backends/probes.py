@@ -18,6 +18,7 @@ by the sensitivity.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 from pyscopegui.backends.base import Setting
@@ -147,17 +148,40 @@ def read(
     return Probe(ratio, told=ratio if ratio in told else 1)
 
 
+def amount(value: float, unit: str) -> str:
+    """So much of a unit, to four figures, with the prefix that suits it:
+    0.05, "A" -> "50 mA"."""
+    value = float(f"{value:.4g}")
+    for scale, prefix in ((1.0, ""), (1e-3, "m")):
+        if abs(value) >= scale:
+            return f"{value / scale:g} {prefix}{unit}"
+    return f"{value / 1e-6:g} µ{unit}"
+
+
 def per_division(value: float, unit: str) -> str:
     """A scale, in the unit that suits it: 0.05, "A" -> "50 mA/div"."""
-    for scale, prefix in ((1.0, ""), (1e-3, "m"), (1e-6, "µ")):
-        if abs(value) >= scale or prefix == "µ":
-            return f"{value / scale:g} {prefix}{unit}/div"
-    return f"0 {unit}/div"
+    return f"{amount(value, unit)}/div"
 
 
-def fitted(offered, options: dict, multiplied: bool = False) -> tuple[Setting, ...]:
+def either_side(full_scale: float, unit: str) -> str:
+    """The most read either side of the middle: 0.2, "V" -> "±200 mV"."""
+    return f"±{amount(full_scale, unit)}"
+
+
+def scale_and_range(value: float, full_scale: float, unit: str = "V") -> str:
+    """A scale and the range it comes to: "1 V/div (±5 V)". Said the same way
+    in the scale's opened list and in what the Event Log says of it."""
+    return f"{per_division(value, unit)} ({either_side(full_scale, unit)})"
+
+
+def fitted(
+    offered, options: dict, full_scale: Callable[[float], float], multiplied: bool = False
+) -> tuple[Setting, ...]:
     """The settings as they are with the probes chosen: each channel's scale
     and offset in what it measures, amps through a current probe.
+
+    ``full_scale`` is what the scope reads either side of the middle at a
+    scale, both as they are at its input.
 
     ``multiplied`` is for a scope with no probe setting of its own, whose
     scales are offered as they are at its input: they are offered here as
@@ -176,13 +200,16 @@ def fitted(offered, options: dict, multiplied: bool = False) -> tuple[Setting, .
         if what == "offset":
             made.append(replace(setting, unit=probe.unit))
             continue
-        values = [value for value, _ in setting.choices]
-        if multiplied:
-            values = sorted({round(value * probe.gain, 9) for value in values})
-        elif not probe.current:
+        if not multiplied and not probe.current:
             made.append(setting)
             continue
+        gain = probe.gain if multiplied else 1.0
+        reads = {round(v * gain, 9): full_scale(v) * gain for v, _ in setting.choices}
         made.append(
-            replace(setting, choices=tuple((v, per_division(v, probe.unit)) for v in values))
+            replace(
+                setting,
+                choices=tuple((v, per_division(v, probe.unit)) for v in sorted(reads)),
+                asides=tuple(f"({either_side(reads[v], probe.unit)})" for v in sorted(reads)),
+            )
         )
     return tuple(made)

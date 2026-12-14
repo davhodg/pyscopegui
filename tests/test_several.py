@@ -429,7 +429,7 @@ def test_a_setting_that_starts_the_run_again_says_so(both):
     view = both.instrument_view
     assert RESTARTS in view.controls["enabled_1"].toolTip()
     assert RESTARTS not in view.controls["scale_1"].toolTip()
-    assert RESTARTS not in view.controls["address"].toolTip(), "which says when it is taken up"
+    assert RESTARTS not in view.controls["address"].toolTip(), "which says when it is applied"
 
 
 # --- a tab for each instrument in the pane -------------------------------------------------------

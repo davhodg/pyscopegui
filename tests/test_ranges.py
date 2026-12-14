@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from pyscopegui.backends.base import LOST, Block, Channel, Scale, over_range
+from pyscopegui.backends.picoscope2000 import PicoScope2000
 from pyscopegui.core.ranges import (
     CHANGED,
     FINER,
@@ -13,6 +14,7 @@ from pyscopegui.core.ranges import (
     STRETCH_S,
     WITHIN,
     WITHIN_S,
+    Change,
     RangeWatch,
     lowest_and_highest,
 )
@@ -170,7 +172,7 @@ def test_the_window_says_so_and_marks_the_channel(window):
     key = "A"  # the demo's sine, of ±2 V
     over = Block(0, 1000.0, {key: np.zeros(4, np.float32)}, over=frozenset({key}))
     window._on_block(unit, over)
-    assert "is over its" in window.log.toPlainText()
+    assert "is over its range at ±2 V: " in window.log.toPlainText()
     assert window.session.range_marks[unit.id(key)][0] == OVER
     view = window.panes.view(window.panes.instances("scope")[0])
     item = view.channel_list._items[unit.id(key)]
@@ -179,3 +181,23 @@ def test_the_window_says_so_and_marks_the_channel(window):
     window._forget_ranges(unit)
     assert window.session.range_marks == {}
     assert not item.text(4).startswith("Over range")
+
+
+def test_a_suggestion_gives_the_scale_and_the_range_of_both(window):
+    """As the list of scales has them, so that the one named can be found there."""
+    window.choose("demo")
+    window.instrument_view.open.click()
+    scope = PicoScope2000(None, {"scale_a": 2.0})
+    channel = scope.channels()[0]
+    scale, full = scope.finer("A")[1]
+    labels = [
+        f"{label} {aside}"
+        for s in scope.settings_offered()
+        if s.key == "scale_a"
+        for (_v, label), aside in zip(s.choices, s.asides, strict=True)
+    ]
+    assert channel.scale in labels and scale in labels and full == 2.0
+    change = Change(FINER, "A", channel.full_scale, scale, 0.11)
+    window._on_ranges(window.session.units["demo"], {"A": channel}, [change])
+    said = window.log.toPlainText()
+    assert "11% of its range at 2 V/div (±10 V): 500 mV/div (±2 V) would read it" in said

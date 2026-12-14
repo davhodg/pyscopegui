@@ -73,6 +73,9 @@ class Channel:
     #: a channel sent as itself.
     port: str = ""
     bit: int = 0
+    #: Its scale and the range that comes to, as the scale's opened list says them:
+    #: "1 V/div (±5 V)". Empty where it has no scale to set.
+    scale: str = ""
 
 
 @dataclass(frozen=True)
@@ -109,6 +112,9 @@ class Setting:
     default: object
     #: (value, what the list calls it), for a setting picked from a list.
     choices: tuple[tuple[object, str], ...] = ()
+    #: What the opened list says after each choice, in the same order: the
+    #: range a scale comes to. Not in the closed box, which has no room for it.
+    asides: tuple[str, ...] = ()
     #: For a number: its limits, how many decimal places, and what it is in.
     minimum: float = 0.0
     maximum: float = 0.0
@@ -121,7 +127,7 @@ class Setting:
     #: the same settings over again for each channel, and are shown one
     #: channel at a time.
     group: str = ""
-    #: Taken up as the instrument runs, with what is on the plot kept.
+    #: Applied as the instrument runs, with what is on the plot kept.
     #: Anything else starts the run again, from an empty plot.
     live: bool = False
     #: For a setting that is text: asked for what there is to choose from
@@ -264,7 +270,7 @@ class Instrument(QObject):
     settings_read = Signal(object)
 
     #: Whether ``checked`` follows every change made while it runs, once that
-    #: is taken up: a change can be shown as on its way until then.
+    #: is applied: a change can be shown as on its way until then.
     SAYS_TAKEN = False
 
     #: What can be set, in the order it should be listed, before anything
@@ -280,13 +286,19 @@ class Instrument(QObject):
     #: channel is counted here rather than by the instrument. See fitted.
     PROBES_COUNTED_HERE = False
 
+    @staticmethod
+    def full_scale_at(scale: float) -> float:
+        """The most read either side of the middle at this scale, both as they
+        are at the input: half of eight divisions, unless it has ranges."""
+        return scale * 4
+
     @classmethod
     def fitted(cls, offered: tuple[Setting, ...], options: dict) -> tuple[Setting, ...]:
         """What can be set, as it is with these chosen: a channel with a
         current probe has its scale and offset in amps."""
         from pyscopegui.backends import probes
 
-        return probes.fitted(offered, options, cls.PROBES_COUNTED_HERE)
+        return probes.fitted(offered, options, cls.full_scale_at, cls.PROBES_COUNTED_HERE)
 
     @property
     def sweeps(self) -> bool:
@@ -348,7 +360,7 @@ class Instrument(QObject):
 
     def finer(self, key: str) -> list[tuple[str, float]]:
         """The scales finer than an analog channel's, as it is set up now,
-        nearest first: what each is called -- "200 mV/div" -- and the most it
+        nearest first: what each is called -- "200 mV/div (±1 V)" -- and the most it
         reads either side of the middle there. Nothing for the finest, or for
         one that has no list of ranges to step through."""
         return []
@@ -360,9 +372,9 @@ class Instrument(QObject):
         return plain and not condition.holdoff and not condition.counted
 
     def set(self, key: str, value: object) -> None:
-        """Take up a setting. A ``live`` one may arrive while running; any
+        """Apply a setting. A ``live`` one may arrive while running; any
         other arrives while stopped, and is used at the next start. One that
-        arrives while running is followed by ``checked`` once it is taken up."""
+        arrives while running is followed by ``checked`` once it is applied."""
 
     @property
     def keeps_settings(self) -> bool:

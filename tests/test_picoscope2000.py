@@ -829,7 +829,7 @@ def test_a_new_trigger_gives_up_the_block_being_waited_for():
     ]
 
 
-def test_a_range_change_between_blocks_is_taken_up_without_opening_again():
+def test_a_range_change_between_blocks_is_applied_without_opening_again():
     library = FakeLibrary(info=SIMPLE_ONLY)
     reading = blocks(library, {"range_a": "5V"}, pico.Trigger("A", level=1.0))
     reading.poll()
@@ -997,7 +997,7 @@ def test_the_instrument_offers_what_its_model_has_once_it_is_open(app, monkeypat
     instrument.close()
 
 
-def test_what_is_taken_up_as_it_runs_and_what_starts_the_run_again():
+def test_what_is_applied_as_it_runs_and_what_starts_the_run_again():
     """A range, the coupling and the generator leave the samples what they
     were; the rate and which channels are read do not."""
     live = {s.key for s in pico.SETTINGS if s.live}
@@ -1512,10 +1512,11 @@ def test_the_next_finer_scale_is_one_the_model_has(monkeypatch):
     instrument = pico.PicoScope2000(None, {"scale_a": 1.0})  # ±5 V
     instrument._model = "2204A"
     scales = instrument.finer("A")
-    assert scales[0] == ("500 mV/div", 2.0) and scales[-1] == ("10 mV/div", 0.05)
+    assert scales[0] == ("500 mV/div (±2 V)", 2.0)
+    assert scales[-1] == ("10 mV/div (±50 mV)", 0.05)
     assert len(scales) == 6, "±2 V down to ±50 mV, the 2204A's smallest"
     instrument.set("probe_a", 10)
     instrument.set("scale_a", 10.0)  # ±5 V at the scope, ±50 V at the tip
-    assert instrument.finer("A")[0] == ("5 V/div", 20.0)
+    assert instrument.finer("A")[0] == ("5 V/div (±20 V)", 20.0)
     instrument.set("scale_a", 0.1)  # ±50 mV at the scope
     assert instrument.finer("A") == []

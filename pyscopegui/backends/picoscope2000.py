@@ -367,7 +367,14 @@ def _range_label(name: str) -> str:
 
 def scale_label(volts: float) -> str:
     """0.05 -> "50 mV/div"."""
-    return f"{volts * 1000:g} mV/div" if volts < 1 else f"{volts:g} V/div"
+    return probes.per_division(volts, "V")
+
+
+def range_asides(choices: tuple) -> tuple[str, ...]:
+    """The range each scale on the list is, at the scope's input: "(±5 V)"."""
+    return tuple(
+        f"({probes.either_side(RANGES[range_for(scale, 1.0)][1], 'V')})" for scale, _ in choices
+    )
 
 
 def scales_for(ranges: tuple[str, ...]) -> tuple[float, ...]:
@@ -384,7 +391,8 @@ def range_for(scale: float, gain: float) -> str:
 _SCALE_TIP = (
     "Volts a division, of eight up a scope's screen, with the probe counted --\n"
     "amps, with a current probe. The scope is set to the range that holds\n"
-    "that: 1 V/div through a 1x probe is its ±5 V range."
+    "that, which the list gives beside it, at the probe's tip: a signal\n"
+    "beyond it is cut off."
 )
 _PROBE_TIP = (
     "\nThe scope cannot tell: what it reads is multiplied here to be what\nis at the probe's tip."
@@ -404,7 +412,14 @@ def channel_settings(key: str, choices: tuple, enabled: bool = True) -> list[Set
             tip=f"Whether channel {key} is read at all.",
         ),
         Setting(
-            f"scale_{low}", "Scale", 1.0, choices=choices, group=group, live=True, tip=_SCALE_TIP
+            f"scale_{low}",
+            "Scale",
+            1.0,
+            choices=choices,
+            asides=range_asides(choices),
+            group=group,
+            live=True,
+            tip=_SCALE_TIP,
         ),
         Setting(f"coupling_{low}", "Coupling", "DC", choices=_COUPLING, group=group, live=True),
         *probes.settings(low, group, default=1, tip=_PROBE_TIP),
@@ -789,7 +804,7 @@ class Stream:
         #: pulse-width qualifier with it: both to be cleared for a simple one.
         self._advanced = False
         self._pulse_width = False
-        #: Settings waiting to be taken up by the next poll, or None. Set from
+        #: Settings waiting to be applied by the next poll, or None. Set from
         #: the GUI thread, taken by the thread that owns the scope.
         self.wanted: Settings | None = None
         #: What the callback copied out during the poll in progress: every
@@ -807,7 +822,7 @@ class Stream:
         self._callback = OverviewCallback(self._on_values)
         #: Lines for the Event Log, as (text, is it a warning).
         self.notes: list[tuple[str, bool]] = []
-        #: Settings asked for while it ran have been taken up since it was last said.
+        #: Settings asked for while it ran have been applied since it was last said.
         self.taken = False
 
     # --- opening ---------------------------------------------------------------------------
@@ -886,7 +901,7 @@ class Stream:
             raise ScopeError("Both channels are switched off, so there is nothing to read.")
         self._set_channels()
         self.set_generator(self.settings.generator)
-        # What is waiting to be taken up is left waiting: it was asked for
+        # What is waiting to be applied is left waiting: it was asked for
         # after this start was, and is newer than what this start was given.
         if self.settings.blocks:
             self._choose_timebase()
@@ -1150,7 +1165,7 @@ class Stream:
             if trigger is not None:
                 self.trigger = trigger
             if wanted is not None:
-                self._take_up_between_blocks(wanted)
+                self._apply_between_blocks(wanted)
         if not self._block_pending:
             self._arm()
             return None
@@ -1162,7 +1177,7 @@ class Stream:
         self._block_pending = False
         return self._read_block()
 
-    def _take_up_between_blocks(self, wanted: Settings) -> None:
+    def _apply_between_blocks(self, wanted: Settings) -> None:
         before, self.settings = self.settings, wanted
         try:
             if wanted.setup() != before.setup():
@@ -1221,7 +1236,7 @@ class Stream:
             )
         return replace(block, trigger=at, triggered=triggered)
 
-    def _take_up(self, wanted: Settings) -> None:
+    def _apply(self, wanted: Settings) -> None:
         """Change a range, the coupling or the generator while streaming.
 
         The scope takes none of them while it is streaming -- its generator
@@ -1308,7 +1323,7 @@ class Stream:
         # Taken and cleared in one step: it is set from the GUI thread.
         wanted, self.wanted = self.wanted, None
         if wanted is not None:
-            self._take_up(wanted)
+            self._apply(wanted)
         self._arrived, self._over = {}, 0
         self._library.ps2000_get_streaming_last_values(self._handle, self._callback)
         if not self._arrived:
@@ -1636,6 +1651,10 @@ class PicoScope2000(Instrument):
     def _make_stream(self):
         return Stream(self._library, self.settings)
 
+    @staticmethod
+    def full_scale_at(scale: float) -> float:
+        return RANGES[range_for(scale, 1.0)][1]
+
     def settings_offered(self) -> tuple[Setting, ...]:
         return settings_for(self._model)
 
@@ -1652,7 +1671,9 @@ class PicoScope2000(Instrument):
         probe = settings.probe[key]
         return [
             (
-                probes.per_division(SCALES[name] * probe.gain, probe.unit),
+                probes.scale_and_range(
+                    SCALES[name] * probe.gain, RANGES[name][1] * probe.gain, probe.unit
+                ),
                 RANGES[name][1] * probe.gain,
             )
             for name in sorted(smaller, key=lambda each: -RANGES[each][1])
@@ -1689,13 +1710,13 @@ class PicoScope2000(Instrument):
             self._stream.wanted_trigger = wanted
 
     def set(self, key: str, value: object) -> None:
-        """Take up a setting: now if it is running, and at the next start if not."""
+        """Apply a setting: now if it is running, and at the next start if not."""
         self._options[key] = value
         self.settings = self._make_settings(self._options)
         if self._running and self._stream is not None:
-            # Handed to the thread that owns the scope, which takes it up
+            # Handed to the thread that owns the scope, which applies it
             # between two polls: the driver is not called from two threads at
-            # once. Reading stops for a moment while it does; see _take_up.
+            # once. Reading stops for a moment while it does; see _apply.
             self._stream.wanted = self.settings
 
     def channels(self) -> list[Channel]:
@@ -1713,6 +1734,9 @@ class PicoScope2000(Instrument):
                 ),
                 group=f"Channel {key}",
                 colour=COLOURS.get(key, ""),
+                scale=probes.scale_and_range(
+                    settings.scale(key), settings.volts(key), settings.probe[key].unit
+                ),
             )
             for key in self.settings.keys()
         ]

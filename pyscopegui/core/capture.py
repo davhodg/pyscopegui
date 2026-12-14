@@ -743,7 +743,7 @@ class Capture(QObject):
         return replace(block, data=data)
 
     def update_channels(self, channels: list[Channel]) -> None:
-        """Take up what has changed about channels that are still the same
+        """Apply what has changed about channels that are still the same
         channels -- a range, and so a name -- and keep what is held of them."""
         for channel in channels:
             if (record := self.records.get(channel.key)) is not None:

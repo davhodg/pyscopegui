@@ -28,7 +28,7 @@ Each channel's Enabled is on the line with the channels' tabs.
 
 from __future__ import annotations
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -40,6 +40,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPushButton,
     QStackedWidget,
+    QStyledItemDelegate,
     QTabBar,
     QVBoxLayout,
     QWidget,
@@ -49,13 +50,15 @@ from pyscopegui.backends.base import Setting
 from pyscopegui.ui import icons
 from pyscopegui.ui.spin import SequenceSpin
 
+#: What an item of a list has said after it once the list is open.
+ASIDE = Qt.UserRole + 1
 NOTHING = "This instrument has nothing to set."
 NONE_ADDED = "No instrument. Add instrument, on the toolbar, puts one here."
-#: Behind what has been typed and not yet taken up: Enter, or leaving the
-#: box, takes it up. The amber pycangui uses for the same thing.
+#: Behind what has been typed and not yet applied: Enter, or leaving the
+#: box, applies it. The amber pycangui uses for the same thing.
 PENDING = "QLineEdit { background-color: rgba(230, 150, 0, 70); }"
 #: Behind a setting the instrument does not have as the pane says, or not yet:
-#: the same amber, for the same thing -- not yet taken up.
+#: the same amber, for the same thing -- not yet applied.
 MARKED = "{kind} {{ background-color: rgba(230, 150, 0, 70); }}"
 READ_TIP = (
     "Read the scope's own settings into this pane: what it was set to\n"
@@ -65,7 +68,7 @@ WRITE_TIP = (
     "Send the scope every setting in this pane, whatever it has now.\n"
     "Run does the same as it starts."
 )
-#: Added to the tip of a setting that is not taken up as the instrument runs.
+#: Added to the tip of a setting that is not applied as the instrument runs.
 RESTARTS = "A change starts a run again, from an empty plot."
 #: What a group's heading starts with when it is one channel's settings.
 CHANNEL = "Channel "
@@ -100,6 +103,35 @@ def _nearest_index(choices: tuple, value: object) -> int:
     if isinstance(value, bool) or not isinstance(value, int | float) or not numbers:
         return -1
     return min(numbers, key=lambda pair: abs(pair[1] - value))[0]
+
+
+class _WithAside(QStyledItemDelegate):
+    """Says what there is to say after a choice, in the opened list only."""
+
+    def initStyleOption(self, option, index) -> None:
+        super().initStyleOption(option, index)
+        aside = index.data(ASIDE)
+        if aside:
+            option.text = f"{option.text} {aside}"
+
+
+class ScaleBox(QComboBox):
+    """A list whose choices have more said of them once it is opened: a scale,
+    and the range it comes to. The closed box is as narrow as the choices
+    alone, and the list as wide as it needs."""
+
+    def __init__(self, setting: Setting) -> None:
+        super().__init__()
+        self.setItemDelegate(_WithAside(self))
+        for (value, label), aside in zip(setting.choices, setting.asides, strict=True):
+            self.addItem(label, value)
+            self.setItemData(self.count() - 1, aside, ASIDE)
+
+    def showPopup(self) -> None:
+        view = self.view()
+        bar = view.verticalScrollBar().sizeHint().width()
+        view.setMinimumWidth(view.sizeHintForColumn(0) + bar + 2 * view.frameWidth())
+        super().showPopup()
 
 
 class Picker(QComboBox):
@@ -293,7 +325,7 @@ class InstrumentView(QWidget):
                 plain = control.toolTip()
                 control.setProperty("plain_tip", plain)
             if isinstance(control, QLineEdit | Picker):
-                continue  # amber already for what is typed and not taken up
+                continue  # amber already for what is typed and not applied
             kind = (
                 "QCheckBox"
                 if isinstance(control, QCheckBox)
@@ -499,7 +531,7 @@ class InstrumentView(QWidget):
         self._take_text(setting, picker.lineEdit())
 
     def commit(self) -> None:
-        """Take up anything typed and still waiting: before the instrument is opened or run."""
+        """Apply anything typed and still waiting: before the instrument is opened or run."""
         for control in self.controls.values():
             if isinstance(control, QLineEdit):
                 control.editingFinished.emit()
@@ -575,9 +607,12 @@ class InstrumentView(QWidget):
             tick.clicked.connect(lambda on, s=setting: self.changed.emit(s.key, bool(on), s.live))
             return tick
         if setting.choices:
-            box = QComboBox()
-            for choice, label in setting.choices:
-                box.addItem(label, choice)
+            if setting.asides:
+                box = ScaleBox(setting)
+            else:
+                box = QComboBox()
+                for choice, label in setting.choices:
+                    box.addItem(label, choice)
             # A value that is not on the list -- from a hand-edited
             # settings.json -- is shown as the default, which is also what
             # the back end falls back to.
@@ -596,7 +631,7 @@ class InstrumentView(QWidget):
             line.setProperty("taken", line.text())
             line.textChanged.connect(lambda _t, e=line: self._show_pending(e))
             line.editingFinished.connect(lambda s=setting, e=line: self._take_text(s, e))
-            # Chosen from the list: its value in the box, and taken up at once.
+            # Chosen from the list: its value in the box, and applied at once.
             picker.activated.connect(
                 lambda index, s=setting, p=picker: self._pick(s, p, p.itemData(index))
             )
@@ -605,7 +640,7 @@ class InstrumentView(QWidget):
             line = QLineEdit(value if isinstance(value, str) else setting.default)
             line.setPlaceholderText(setting.empty)
             line.setProperty("taken", line.text())
-            # Taken up once it is finished with, not at every letter typed on
+            # Applied once it is finished with, not at every letter typed on
             # the way, and shown as waiting until then.
             line.textChanged.connect(lambda _t, e=line: self._show_pending(e))
             line.editingFinished.connect(lambda s=setting, e=line: self._take_text(s, e))

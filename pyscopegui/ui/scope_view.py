@@ -1625,7 +1625,7 @@ class ScopeView(QWidget):
         self.time.setCurrentText(ALL)
 
     def _show_relative(self, was_relative: bool) -> None:
-        """Take up a change between time from the start and time from a trigger."""
+        """Apply a change between time from the start and time from a trigger."""
         if was_relative == self._relative:
             return
         # A stretch chosen by hand on one axis means nothing on the other.

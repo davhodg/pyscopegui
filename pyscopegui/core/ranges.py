@@ -57,8 +57,8 @@ class Change:
     key: str
     #: The most the channel reads either side of its middle, as it is set.
     full_scale: float
-    #: For FINER: the scale suggested, as it is called -- "200 mV/div" -- and
-    #: how much of the range the signal reaches now, as a share.
+    #: For FINER: the scale suggested, as it is called -- "200 mV/div (±1 V)" --
+    #: and how much of the range the signal reaches now, as a share.
     scale: str = ""
     share: float = 0.0
 

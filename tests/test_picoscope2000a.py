@@ -617,7 +617,7 @@ def test_logic_inputs_alone_are_something_to_read():
     assert reading.streaming and set(library.buffers) == {PORT0}
 
 
-def test_a_threshold_is_taken_up_as_it_runs():
+def test_a_threshold_is_applied_as_it_runs():
     library = FakeLibrary(MSO)
     options = {"digital_0": True}
     reading = started(library, options)
@@ -752,7 +752,7 @@ def test_going_back_to_an_analog_trigger_clears_the_logic_one():
     assert library.calls[1] == ("digital trigger", None)
 
 
-def test_a_range_change_between_blocks_is_taken_up_without_opening_again():
+def test_a_range_change_between_blocks_is_applied_without_opening_again():
     library = FakeLibrary()
     reading = blocks(library, {"enabled_b": False})
     reading.poll()
@@ -970,7 +970,7 @@ def test_the_trigger_level_is_where_the_signal_is_with_the_offset_in_it():
     assert ("trigger", 0, round(0.5 * 32512), pico.RISING, 0) in library.calls
 
 
-def test_an_offset_is_taken_up_as_it_runs():
+def test_an_offset_is_applied_as_it_runs():
     library = FakeLibrary()
     options = {"scale_a": 0.5, "enabled_b": False}
     reading = started(library, options)
@@ -1276,6 +1276,6 @@ def test_the_next_finer_scale_is_from_what_the_scope_said_it_has(monkeypatch):
     # 10 V/div through 10x is the ±5 V range at the scope; the next it has is
     # ±2 V, which is 5 V/div and ±20 V at the tip.
     instrument.settings = instrument._make_settings({"scale_a": 10.0, "probe_a": 10})
-    assert instrument.finer("A") == [("5 V/div", 20.0), ("2 V/div", 10.0)]
+    assert instrument.finer("A") == [("5 V/div (±20 V)", 20.0), ("2 V/div (±10 V)", 10.0)]
     instrument.settings = instrument._make_settings({"scale_a": 0.2})  # ±1 V
     assert instrument.finer("A") == [], "the smallest it has"

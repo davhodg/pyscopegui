@@ -250,7 +250,7 @@ Event Log, and **Help > Diagnostics** has the last and the slowest.
 Read **as it is**, nothing is sent, so neither button is there and nothing is amber.
 
 A [PicoScope](picoscope.md) has no knobs, and has whatever it was sent. A change made while
-it runs is amber only until it is taken up, a moment later.
+it runs is amber only until it is applied, a moment later.
 
 ### Probes
 
@@ -276,6 +276,11 @@ cursors, the [measurements](plot.md) and a maths channel all say amps. A current
 volts times another channel's are watts: see *Maths channels* in [the plot](plot.md). The
 scope itself is told the probe is 1x and set in the volts the probe gives, so its own screen
 shows volts.
+
+Opened, the **Scale** list has the range each comes to in brackets, at the probe's tip and in
+the channel's unit: *1 V/div (±4 V)*. That is the most read either side of the middle, which
+an **Offset** moves. On a bench scope it is four divisions up and four down; a PicoScope's is
+[the range it is put on](picoscope.md).
 
 A scale saved through one probe and shown through another is the nearest there is.
 

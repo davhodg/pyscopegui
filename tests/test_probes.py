@@ -68,7 +68,9 @@ def offered(settings, key):
 def test_a_current_probe_puts_the_scale_and_offset_in_amps():
     fitted = rigol.Rigol1000Z.fitted(rigol.SETTINGS, {"probe_2": CURRENT})
     scale = offered(fitted, "scale_2")
-    assert dict(scale.choices)[0.5] == "500 mA/div" and dict(scale.choices)[2.0] == "2 A/div"
+    assert dict(scale.choices)[0.5] == "500 mA/div"
+    assert dict(scale.choices)[2.0] == "2 A/div"
+    assert "(±2 A)" == dict(zip(dict(scale.choices), scale.asides, strict=True))[0.5]
     assert offered(fitted, "offset_2").unit == "A"
     # The other channels as they were.
     assert offered(fitted, "scale_1") == offered(rigol.SETTINGS, "scale_1")
@@ -83,6 +85,8 @@ def test_a_picoscope_offers_its_scales_through_the_probe():
     labels = [label for _, label in offered(current, "scale_a").choices]
     # Its ±5 V range is 1 V a division: a hundred amps through 10 mV/A.
     assert "100 A/div" in labels and all(label.endswith("A/div") for label in labels)
+    assert offered(current, "scale_a").asides[labels.index("100 A/div")] == "(±500 A)"
+    assert through.asides[[v for v, _ in through.choices].index(20)] == "(±100 V)"
 
 
 # --- what each scope is told, and what it reads ----------------------------------------------

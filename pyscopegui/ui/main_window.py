@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
 
 from pyscopegui import APP_NAME, __version__, backends
 from pyscopegui.backends.base import Instrument
+from pyscopegui.backends.probes import either_side
 from pyscopegui.backends.pycangui import PycanguiSignals
 from pyscopegui.core import (
     capture_file,
@@ -209,7 +210,7 @@ MEMORY_TIP = (
 )
 
 
-#: A setting that took longer than this to be taken up is said in the Event Log.
+#: A setting that took longer than this to be applied is said in the Event Log.
 SLOW_TAKEN_S = 1.0
 
 
@@ -1181,24 +1182,23 @@ class MainWindow(QMainWindow):
         for change in changes:
             channel = channels[change.key]
             name = self.session.name_of(unit, channel, whose=False)
-            volts = change.full_scale
-            span = (
-                f"±{volts * 1000:g} m{channel.unit}" if volts < 1 else f"±{volts:g} {channel.unit}"
-            )
+            # Both ways, as the scale's opened list has it: the signal is compared with
+            # the range, and the scale is what is chosen.
+            span = channel.scale or either_side(change.full_scale, channel.unit)
             mark = unit.id(change.key)
             if change.kind == OVER:
                 text = (
-                    f"{name} is over its {span} range: what is beyond it is cut off. "
+                    f"{name} is over its range at {span}: what is beyond it is cut off. "
                     "A bigger scale reads all of it."
                 )
                 self.events.warning(f"{title}: {text}")
                 self.session.range_marks[mark] = (OVER, text)
             elif change.kind == WITHIN:
-                self.events.information(f"{title}: {name} is within its {span} range again.")
+                self.events.information(f"{title}: {name} is within its range again, at {span}.")
                 self.session.range_marks.pop(mark, None)
             elif change.kind == FINER:
                 text = (
-                    f"{name} reaches {change.share:.0%} of its {span} range: "
+                    f"{name} reaches {change.share:.0%} of its range at {span}: "
                     f"{change.scale} would read it in finer steps."
                 )
                 self.events.information(f"{title}: {text}")
@@ -1328,7 +1328,7 @@ class MainWindow(QMainWindow):
 
     def _on_checked(self, unit: Unit, instrument: Instrument, found: dict, sent: bool) -> None:
         """What the instrument was found to have of the pane's settings: after a
-        change was sent it, each waiting is taken up or was refused."""
+        change was sent it, each waiting is applied or was refused."""
         if unit.instrument is not instrument:
             return
         offered = {setting.key: setting for setting in self._offered_quietly(unit.name)}
@@ -1348,7 +1348,7 @@ class MainWindow(QMainWindow):
                 if unit.slowest_taken is None or took > unit.slowest_taken[0]:
                     unit.slowest_taken = (took, named)
                 if took >= SLOW_TAKEN_S:
-                    self.events.information(f"{title}: {named} took {took:.1f} s to be taken up.")
+                    self.events.information(f"{title}: {named} took {took:.1f} s to be applied.")
             unit.pending.clear()
         elif found:
             names = ", ".join(_named(offered.get(key), key) for key in found)
@@ -1361,7 +1361,7 @@ class MainWindow(QMainWindow):
             self._show_marks()
 
     def read_settings(self) -> None:
-        """Have the instrument chosen say how it is set: _on_settings_read takes it up."""
+        """Have the instrument chosen say how it is set, for _on_settings_read."""
         if (instrument := self.instrument) is not None:
             instrument.read_settings()
 
@@ -1411,9 +1411,9 @@ class MainWindow(QMainWindow):
 
     @Slot(str, object, bool)
     def _on_setting(self, key: str, value: object, live: bool) -> None:
-        """Save a setting, and have the instrument take it up.
+        """Save a setting, and have the instrument apply it.
 
-        One that is live is taken up as the instrument runs, and what is on
+        One that is live is applied as the instrument runs, and what is on
         the plot is kept. Anything else changes what the samples are -- how
         many a second, of which channels -- so a run in progress is stopped
         and started again from an empty plot. Either way the instrument stays
@@ -1445,7 +1445,7 @@ class MainWindow(QMainWindow):
         if self._as_is(unit) and not was_as_is:
             self._show_whole_snapshots()
         # Waiting for the instrument to have it: one that holds its settings
-        # has it once it is sent and asked back; another, once a run takes it up.
+        # has it once it is sent and asked back; another, once a run applies it.
         if instrument.is_open and instrument.keeps(key):
             unit.pending[key] = time.monotonic()
             unit.differs.pop(key, None)

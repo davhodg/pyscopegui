@@ -142,7 +142,7 @@ trigger.
 
 Everything from **Time** down is used when the scope is set up from here, and not shown
 when it is read as it is. **Reading** and **Enabled** start the run again; the rest are
-taken up between two sweeps.
+applied between two sweeps.
 
 When the scope is opened it is asked how it is set, and a setting it has otherwise than the
 pane is amber. **Read**, beside **Open**, takes the scope's settings into the pane, and

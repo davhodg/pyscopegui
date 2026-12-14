@@ -278,11 +278,15 @@ def make_settings() -> tuple[Setting, ...]:
                 f"scale_{number}",
                 "Scale",
                 1.0,
-                choices=tuple((v, _engineering(v, "V/div")) for v in SCALES),
+                choices=tuple((v, probes.per_division(v, "V")) for v in SCALES),
+                asides=tuple(f"({probes.either_side(v * UP / 2, 'V')})" for v in SCALES),
                 group=group,
                 live=True,
                 needs=("control", SET_UP),
-                tip="Volts a division, of the eight up the scope's screen, with the probe counted.",
+                tip=(
+                    "Volts a division, of the eight up the screen, with the probe counted.\n"
+                    "The list gives what each reads either side of the middle of the screen."
+                ),
             ),
             Setting(
                 f"offset_{number}",
@@ -776,7 +780,7 @@ class Scope:
         self.running = False
         #: (text, whether it is a warning), for whoever is listening.
         self.notes: list[tuple[str, bool]] = []
-        #: Settings and a trigger asked for while it runs, taken up between
+        #: Settings and a trigger asked for while it runs, applied between
         #: two looks. Set from another thread, which is safe for one reference.
         self.wanted: Settings | None = None
         self.wanted_trigger: Trigger | None = None
@@ -1359,6 +1363,9 @@ class Rigol1000Z(Instrument):
                 detail=self._detail(key),
                 group=f"Channel {key[2:]}",
                 colour=COLOURS.get(key, ""),
+                scale=probes.scale_and_range(
+                    settings.scale[key], settings.scale[key] * UP / 2, settings.probe[key].unit
+                ),
             )
             for key in settings.keys()
         ]

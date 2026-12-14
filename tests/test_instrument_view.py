@@ -5,7 +5,7 @@
 import numpy as np
 import pytest
 from PySide6.QtGui import QPalette
-from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox
+from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QStyleOptionViewItem
 
 from pyscopegui import backends
 from pyscopegui.backends import picoscope2000 as pico
@@ -206,7 +206,7 @@ def test_a_run_that_was_replaced_cannot_mark_its_replacement_stopped(window, mon
 
 
 def test_a_range_change_while_running_keeps_what_is_on_the_plot(window, monkeypatch, app):
-    """The samples are held in volts, so a range is taken up without starting again."""
+    """The samples are held in volts, so a range is applied without starting again."""
     import time
 
     fake = FakeScope(monkeypatch)
@@ -561,3 +561,21 @@ def test_every_instruments_tab_is_on_screen_where_there_is_room_for_them(app):
     view.show()
     app.processEvents()
     assert view.instruments.width() >= view.instruments.sizeHint().width()
+
+
+def test_the_range_of_a_scale_is_in_the_opened_list_and_not_the_closed_box(window):
+    window.choose("picoscope2000")
+    box = window.instrument_view.controls["scale_a"]
+    assert box.currentText() == "1 V/div"
+    closed = box.sizeHint().width()
+    said = []
+    for row in range(box.count()):
+        option = QStyleOptionViewItem()
+        box.itemDelegate().initStyleOption(option, box.model().index(row, 0))
+        said.append(option.text)
+    assert "1 V/div (±5 V)" in said and "500 mV/div (±2 V)" in said
+    box.showPopup()
+    widest = max(box.fontMetrics().horizontalAdvance(text) for text in said)
+    assert box.view().width() >= widest, "room for all of it, however narrow the box"
+    box.hidePopup()
+    assert box.sizeHint().width() == closed

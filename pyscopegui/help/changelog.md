@@ -18,6 +18,12 @@ since the last version, and comes out in the next one.
   how it is set once, when it is opened, and a run sends only what was changed in pyscopegui
   since, so a trace comes sooner, over a serial port above all.
 
+### Changed
+
+- A channel's **Scale** list, opened, has the range each scale comes to beside it, *1 V/div (±5 V)*, and
+  what the Event Log says of a channel's range gives both as well, for the scale it is on and
+  for the one suggested.
+
 ### Fixed
 
 - A Tektronix set up from here waits for its trigger as soon as a run is started. It

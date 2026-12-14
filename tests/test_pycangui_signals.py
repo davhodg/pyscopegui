@@ -113,7 +113,7 @@ def test_a_signal_is_a_step_at_each_value_and_nothing_before_its_first():
     assert held.sample(np.arange(8, 10) / 1000, changes).tolist() == [7.0, 7.0], "held"
 
 
-def test_a_value_for_later_waits_and_one_that_came_late_is_taken_up():
+def test_a_value_for_later_waits_and_one_that_came_late_is_applied():
     held = Held()
     changes = [(0.020, 9.0), (0.001, 3.0)]  # out of order, and one beyond these samples
     out = held.sample(np.arange(5) / 1000, changes)
