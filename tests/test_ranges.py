@@ -5,8 +5,8 @@
 import numpy as np
 import pytest
 
+from pyscopegui.backends import picoscope2000
 from pyscopegui.backends.base import LOST, Block, Channel, Scale, over_range
-from pyscopegui.backends.picoscope2000 import PicoScope2000
 from pyscopegui.core.ranges import (
     CHANGED,
     FINER,
@@ -183,11 +183,14 @@ def test_the_window_says_so_and_marks_the_channel(window):
     assert not item.text(4).startswith("Over range")
 
 
-def test_a_suggestion_gives_the_scale_and_the_range_of_both(window):
+def test_a_suggestion_gives_the_scale_and_the_range_of_both(window, monkeypatch):
     """As the list of scales has them, so that the one named can be found there."""
+    from tests.test_picoscope2000 import FakeLibrary
+
+    monkeypatch.setattr(picoscope2000, "load_library", FakeLibrary)  # the DLL is not on CI
     window.choose("demo")
     window.instrument_view.open.click()
-    scope = PicoScope2000(None, {"scale_a": 2.0})
+    scope = picoscope2000.PicoScope2000(None, {"scale_a": 2.0})
     channel = scope.channels()[0]
     scale, full = scope.finer("A")[1]
     labels = [
