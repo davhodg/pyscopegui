@@ -52,7 +52,8 @@ has. The title bar names the workspace in use, unless it is `default`.
 
 **Switching closes every instrument that is open**, since the next workspace has
 instruments of its own, and the window is opened again on it. If any is open, pyscopegui
-asks first. What is on the plot is not kept.
+asks first. What is on the plot is [kept](captures.md) in the one
+being left, and is opened again on going back to it.
 
 `default` cannot be renamed or deleted, and neither can the workspace in use: switch to
 another first. A workspace is a folder, so it can be copied, backed up, or sent to somebody

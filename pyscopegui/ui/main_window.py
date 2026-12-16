@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import shutil
 import time
 from collections import deque
 from datetime import datetime
@@ -40,6 +41,7 @@ from pyscopegui.core import (
     capture_file,
     decoding,
     file_types,
+    last_capture,
     memory,
     script_run,
     shortcut,
@@ -66,6 +68,7 @@ from pyscopegui.ui.instrument_bar import InstrumentBar
 from pyscopegui.ui.instrument_view import InstrumentView
 from pyscopegui.ui.measurements_view import MeasurementsView
 from pyscopegui.ui.panes import PaneKind, Panes
+from pyscopegui.ui.progress import CancelledError
 from pyscopegui.ui.scope_view import EXPORT_FOLDER, LABELS, ScopeView
 from pyscopegui.ui.scripting import Scripting
 from pyscopegui.ui.scripts_menu import ScriptsMenu
@@ -499,27 +502,13 @@ class MainWindow(QMainWindow):
         self.icons_action.toggled.connect(icons.set_shown)
         icons.on_standard_menus(QApplication.instance())  # Qt's own text menus too
         settings_menu.addAction(self.icons_action)
-        # As in pycangui: on, and kept with the computer rather than a workspace.
-        self.icons_action = QAction(icons.TITLE, settings_menu)
-        self.icons_action.setCheckable(True)
-        self.icons_action.setChecked(icons.shown())
-        self.icons_action.setToolTip(icons.TIP)
-        self.icons_action.toggled.connect(icons.set_shown)
-        icons.on_standard_menus(QApplication.instance())  # Qt's own text menus too
-        settings_menu.addAction(self.icons_action)
-        # As in pycangui: on, and kept with the computer rather than a workspace.
-        self.icons_action = QAction(icons.TITLE, settings_menu)
-        self.icons_action.setCheckable(True)
-        self.icons_action.setChecked(icons.shown())
-        self.icons_action.setToolTip(icons.TIP)
-        self.icons_action.toggled.connect(icons.set_shown)
-        icons.on_standard_menus(QApplication.instance())  # Qt's own text menus too
-        settings_menu.addAction(self.icons_action)
         self.history_menu = self._history_menu()
         settings_menu.addMenu(self.history_menu)
         self.memory_menu = self._memory_menu()
         settings_menu.addMenu(self.memory_menu)
         self.memory_button.setMenu(self.memory_menu)
+        self.last_capture_menu = self._last_capture_menu()
+        settings_menu.addMenu(self.last_capture_menu)
         self.widths_menu = self._widths_menu()
         settings_menu.addMenu(self.widths_menu)
         self.udp_menu = self._udp_menu()
@@ -596,6 +585,8 @@ class MainWindow(QMainWindow):
         self.panes.restore_state()
         # As it was left: recording while it is on screen, and not otherwise.
         self.traffic.listen(self.panes.on_screen("traffic"))
+        # Once the window is up, as a capture double-clicked is.
+        QTimer.singleShot(0, self._open_last_capture)
 
     # --- the instruments ---------------------------------------------------------------
     def _unit(self, name: str) -> Unit:
@@ -1966,6 +1957,9 @@ class MainWindow(QMainWindow):
             event.ignore()
             return
         QSettings().setValue("geometry", self.saveGeometry())
+        # While the instruments are still there: what they hold goes with them.
+        self._keep_last_capture()
+        self._forget_kept_tabs()
         self.sharer.close()
         # Saved before they are closed: closing one puts its pane away, and
         # what is saved should be how things were left.
@@ -1980,6 +1974,134 @@ class MainWindow(QMainWindow):
         self.help_menu.shutdown()
         self.exceptions.remove()
         super().closeEvent(event)
+
+    # --- the last capture, for next time --------------------------------------------------
+    def _last_capture_menu(self) -> QMenu:
+        """*Tools > Settings > Last capture*: whether what is on the plot is kept on closing."""
+        menu = QMenu("Last capture", self)
+        menu.setToolTipsVisible(True)
+        menu.menuAction().setToolTip(last_capture.TIP)
+        group = QActionGroup(menu)
+        group.setExclusive(True)
+        now = last_capture.chosen(self.ctx.settings.get(last_capture.KEY))
+        for choice, words in last_capture.CHOICES:
+            action = QAction(words, menu, checkable=True)
+            action.setChecked(choice == now)
+            action.setToolTip(last_capture.TIP)
+            action.triggered.connect(
+                lambda _on=False, c=choice: self.ctx.settings.set(last_capture.KEY, c)
+            )
+            group.addAction(action)
+            menu.addAction(action)
+        return menu
+
+    def _kept_here(self, name: str) -> bool:
+        """Whether an instrument is a capture kept from the last time, opened again."""
+        where = last_capture.folder(self.ctx.workspace_dir)
+        return backends.kind(name) == "file" and last_capture.is_kept(
+            self._options(name).get("path"), where
+        )
+
+    def _keep_last_capture(self) -> None:
+        """Keep what is on the plot in the workspace, to be opened again next time.
+
+        Not asked about, unless that was chosen and it is over the limit: see
+        core/last_capture. A capture opened from a file is in its file
+        already, and one kept from the last time is kept as it was.
+        """
+        choice = last_capture.chosen(self.ctx.settings.get(last_capture.KEY))
+        if choice == last_capture.OFF or self.scope is None:
+            return
+        least = self._longest_window()
+        cut: list[str] = []
+        asked: list[str] = []  # the answer about a long one, once for them all
+
+        def fit(unit: Unit, count: int, each: float, rate: float) -> int:
+            if count * each <= last_capture.LIMIT:
+                return 0
+            title = backends.title(unit.name)
+            held = f"{short_time(count / rate)}, {short_bytes(round(count * each))}"
+            if choice == last_capture.ASK and not asked:
+                asked.append(self._ask_about_long(title, held))
+            if choice == last_capture.SMALL or asked[:1] == [last_capture.OFF]:
+                cut.append(f"{title} was not kept: it held {held}, more than the 200 MB limit.")
+                return count
+            if asked[:1] == ["all"]:
+                return 0
+            skip = last_capture.newest_fitting(count, each, last_capture.LIMIT, round(least * rate))
+            if skip:
+                cut.append(
+                    f"{title}: kept the last {short_time((count - skip) / rate)} of "
+                    f"{short_time(count / rate)}: the rest was over the 200 MB limit."
+                )
+            return skip
+
+        held = [job for job in self.scope.held(fit, files=False) if len(job[1])]
+        if not held and not cut:
+            return  # nothing new: what was kept before stays
+
+        def write(into: Path) -> list[Path]:
+            jobs = [(unit, into / f"{unit.name}.pyscp", loaded) for unit, loaded, _n in held]
+            outcomes = self.scope.write_captures("Keeping the capture for next time", jobs)
+            if any(isinstance(problem, CancelledError) for *_rest, problem in outcomes):
+                raise CancelledError
+            return [where for _unit, where, _loaded, problem in outcomes if problem is None]
+
+        where = last_capture.folder(self.ctx.workspace_dir)
+        try:
+            last_capture.replace(where, write, cut)
+        except (CancelledError, OSError):
+            pass  # closing: there is nobody to tell, and the last one is as it was
+
+    def _forget_kept_tabs(self) -> None:
+        """Leave out of the pane saved the captures kept from the last time: they
+        are opened again from the folder, as it is then."""
+        if any(self._kept_here(name) for name in self._added):
+            self._added = [name for name in self._added if not self._kept_here(name)]
+            if self._chosen not in self._added:
+                self._chosen = self._added[0] if self._added else ""
+            self._save_instruments()
+
+    def _ask_about_long(self, title: str, held: str) -> str:
+        """Whether a long capture is kept whole, its newest 200 MB, or not at all."""
+        box = QMessageBox(QMessageBox.Question, "Keep the capture for next time?", "", parent=self)
+        box.setText(
+            f"{title} holds {held}: more than the 200 MB kept without asking. "
+            "All of it takes a while to write, and is opened again next time."
+        )
+        whole = box.addButton("Keep all of it", QMessageBox.AcceptRole)
+        newest = box.addButton("Keep the newest 200 MB", QMessageBox.AcceptRole)
+        box.addButton("Do not keep it", QMessageBox.RejectRole)
+        box.setDefaultButton(newest)
+        box.exec()
+        clicked = box.clickedButton()
+        return "all" if clicked is whole else last_capture.NEWEST if clicked is newest else "off"
+
+    def _open_last_capture(self) -> None:
+        """Open what was kept when this workspace was last closed, as captures are."""
+        where = last_capture.folder(self.ctx.workspace_dir)
+        # One left in the pane by a pyscopegui that did not close: opened afresh.
+        for name in [name for name in self._added if self._kept_here(name)]:
+            self.remove_instrument(name)
+        files, cut = last_capture.kept(where)
+        if not files and not cut:
+            return
+        chosen = self._chosen
+        for path in files:
+            self.open_capture(path)
+        if chosen in self._added:
+            self.choose(chosen)
+        if files:
+            self.events.information(
+                f"What was on the plot when {APP_NAME} was last closed is open again, "
+                f"as {'a capture' if len(files) == 1 else 'captures'}: Remove instrument "
+                "takes one away. Tools > Settings > Last capture says what is kept."
+            )
+        for said in cut:
+            self.events.information(said)
+        if not files:
+            # Said once: there is nothing to open again next time.
+            shutil.rmtree(where, ignore_errors=True)
 
     # --- how much is kept ----------------------------------------------------------------
     def _saved_history(self) -> float:

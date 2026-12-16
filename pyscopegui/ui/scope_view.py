@@ -1729,29 +1729,32 @@ class ScopeView(QWidget):
         if path is not None:
             self.export_png(path)
 
-    def save_captures(self, path: Path) -> list[Path]:
-        """Save everything held, of every instrument on the plot, as pyscopegui's own
-        file: one for each instrument, as Export CSV writes. The files written.
+    def held(self, fit=None, files: bool = True) -> list[tuple[Unit, capture_file.Loaded, int]]:
+        """What each instrument on the plot holds, copied as it is to be written
+        out on a thread while the instruments go on running: with how many
+        samples it held in all.
 
-        What is held is copied as it is, and written out on a thread of its
-        own with a progress bar, while the instruments go on running."""
+        ``fit``, given an instrument, how many samples it holds, how many bytes
+        each of them is and its rate, says how many of the oldest to leave out: they
+        are not copied at all. ``files``: whether a capture opened from a file
+        is in it too.
+        """
         self.redraw()  # so that time is measured from where the plot has it now
-        units = [unit for unit in self.session.shown() if unit.capture.stored()]
-        # A name of its own, unless .npz was asked for, as it was before.
-        if path.suffix.lower() not in capture_file.SUFFIXES:
-            path = path.with_name(path.name + capture_file.SUFFIX)
-        files = export.paths_for(path, [unit.short or unit.name or "capture" for unit in units])
         jobs = []
-        for unit in units:
+        for unit in self.session.shown():
+            if not unit.capture.stored() or (not files and backends.kind(unit.name) == "file"):
+                continue
             records = [r for r in unit.capture.records.values() if r.count]
             # What every channel has: they arrive together.
             first = max(r.first for r in records)
             last = min(r.total for r in records)
             rate = records[0].rate
+            skip = fit(unit, last - first, _bytes_each(records), rate) if fit else 0
+            skip = min(max(0, skip), last - first)
             timing = self._timings.get(unit.name)
-            zero = round((timing.origin if timing is not None else 0.0) * rate) - first
-            loaded = _as_held(records, first, last, rate)
-            loaded.zero = zero if 0 <= zero < last - first else None
+            zero = round((timing.origin if timing is not None else 0.0) * rate) - first - skip
+            loaded = _as_held(records, first + skip, last, rate)
+            loaded.zero = zero if 0 <= zero < last - first - skip else None
             loaded.labels = {
                 r.channel.key: label
                 for r in records
@@ -1767,11 +1770,13 @@ class ScopeView(QWidget):
                 for r in records
                 if unit.id(r.channel.key) in self._chosen_axes
             }
-            where = files[unit.short or unit.name or "capture"]
-            jobs.append((unit, where, loaded))
-        if not units:
-            self._say("There is nothing on the plot to save.", problem=True)
-            return []
+            jobs.append((unit, loaded, last - first))
+        return jobs
+
+    def write_captures(self, title: str, jobs: list[tuple[Unit, Path, capture_file.Loaded]]):
+        """Write each as pyscopegui's own file, with a progress bar. For each,
+        what came of it: None, or what stopped it -- after a Cancel, nothing more
+        is written, and what was part written is gone."""
         total = sum(len(loaded) * len(loaded.channels) for _unit, _where, loaded in jobs)
 
         def write(progress) -> list:
@@ -1789,8 +1794,25 @@ class ScopeView(QWidget):
                 outcomes.append((unit, where, loaded, None))
             return outcomes
 
+        return with_progress(self, title, total, write)
+
+    def save_captures(self, path: Path) -> list[Path]:
+        """Save everything held, of every instrument on the plot, as pyscopegui's own
+        file: one for each instrument, as Export CSV writes. The files written."""
+        held = self.held()
+        if not held:
+            self._say("There is nothing on the plot to save.", problem=True)
+            return []
+        # A name of its own, unless .npz was asked for, as it was before.
+        if path.suffix.lower() not in capture_file.SUFFIXES:
+            path = path.with_name(path.name + capture_file.SUFFIX)
+        names = [unit.short or unit.name or "capture" for unit, _loaded, _count in held]
+        files = export.paths_for(path, names)
+        jobs = [
+            (unit, files[name], loaded) for (unit, loaded, _), name in zip(held, names, strict=True)
+        ]
         written = []
-        for unit, where, loaded, problem in with_progress(self, "Saving capture", total, write):
+        for unit, where, loaded, problem in self.write_captures("Saving capture", jobs):
             if isinstance(problem, CancelledError):
                 self._say("Saving was cancelled: what was part written is gone.", problem=True)
             elif problem is not None:
@@ -1997,6 +2019,12 @@ def _copied(record: Record | Bit, start: int, stop: int, ports: dict) -> Record 
     if isinstance(record, Bit):
         return record.copied(start, stop, ports)
     return record.copied(start, stop)
+
+
+def _bytes_each(records: list) -> float:
+    """What a sample of every channel together comes to, as it is held: a logic
+    input an eighth of a byte, as it is written."""
+    return sum(1 / 8 if isinstance(r, Bit) else r._buffer.dtype.itemsize for r in records)
 
 
 def _as_held(records: list, first: int, last: int, rate: float) -> capture_file.Loaded:

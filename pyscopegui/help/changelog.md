@@ -17,6 +17,11 @@ since the last version, and comes out in the next one.
 - **Check settings at each run**, for a Tektronix and a Rigol: unticked, the scope is asked
   how it is set once, when it is opened, and a run sends only what was changed in pyscopegui
   since, so a trace comes sooner, over a serial port above all.
+- **The last capture is kept**: what is on the plot when pyscopegui is closed, or the
+  workspace switched, is kept in the workspace and opened again next time. A stream over
+  200 MB is cut to its newest part, never less than the plot shows, and the Event Log says so;
+  *Tools > Settings > Last capture* can have it ask first, keep only one under 200 MB, or keep
+  nothing.
 
 ### Changed
 
@@ -31,6 +36,7 @@ since the last version, and comes out in the next one.
   **Single** was pressed for; it is now asked while it waits.
 - A channel's scale and offset, and the trigger's level, are sent again after its probe is
   changed on a Rigol or a Tektronix, which moves them by the probe itself.
+- *Tools > Settings* has *Show icons* once, rather than three times.
 - `--selftest` passes on Windows on ARM64. It asked for pyvisa-py's USB, which will not load
   without a libusb, and none comes with pyscopegui there.
 

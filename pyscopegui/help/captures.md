@@ -80,6 +80,33 @@ The channel list says *reference* beside each of its channels, and cursors read 
 read any other channel, so the two can be compared in numbers as well. It is kept with the
 [workspace](files.md); untick it to draw the capture as any other.
 
+## Kept for next time
+
+What is on the first plot when pyscopegui is closed is kept in the [workspace](files.md),
+without asking, and opened again the next time that workspace is: a capture for each
+instrument, as *File > Open capture...* would open it, with the Event Log saying so. The
+instrument chosen stays chosen, and the cross on a capture's tab takes it away. Closing with
+nothing new on the plot keeps what was kept before; a capture opened from a file is in its
+file already, and is not kept again.
+
+Up to 200 MB, as it is held, is kept whole: every Rigol or Tektronix sweep, and most PicoScope
+runs. A longer stream is cut to its newest part, and never to less than the plot shows, so
+that a trigger on the screen is in it. The Event Log says what was cut when it is opened:
+*PicoScope 2000: kept the last 12 s of 3 min: the rest was over the 200 MB limit.* For
+everything, *File > Save capture...*.
+
+*Tools > Settings > Last capture* chooses:
+
+| Choice | What it does |
+|--------|--------------|
+| Keep it, the newest 200 MB of a longer one | As above, and to begin with |
+| Keep it, asking first about one over 200 MB | Asks whether to keep all of it, the newest 200 MB, or none |
+| Keep it only when it is under 200 MB | A longer one is not kept, and the Event Log says so next time |
+| Do not keep it | Nothing is kept |
+
+It is kept in the workspace's folder, in `last capture`, and is replaced only once the new
+one is all written: if Windows shuts down part way, the one before is still there.
+
 ## Opening a CSV
 
 pyscopegui's own **Export CSV** is right as it opens: press **Open**. Anything else -- a
