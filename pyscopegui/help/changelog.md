@@ -37,6 +37,8 @@ since the last version, and comes out in the next one.
 - A channel's scale and offset, and the trigger's level, are sent again after its probe is
   changed on a Rigol or a Tektronix, which moves them by the probe itself.
 - *Tools > Settings* has *Show icons* once, rather than three times.
+- A capture double-clicked with pyscopegui already open goes to that window alone. Now and then
+  a second pyscopegui opened it as well, five seconds later.
 - `--selftest` passes on Windows on ARM64. It asked for pyvisa-py's USB, which will not load
   without a libusb, and none comes with pyscopegui there.
 

@@ -52,7 +52,11 @@ def hand_over(files: list[Path], name: str | None = None) -> bool:
     socket.write(json.dumps([str(f) for f in files]).encode("utf-8") + b"\n")
     socket.waitForBytesWritten(CONNECT_MS)
     answer = b""
-    while not answer.endswith(b"\n") and socket.waitForReadyRead(ANSWER_MS):
+    # It may have come while the files were being written, and waiting tells
+    # only of what comes after that.
+    while not answer.endswith(b"\n") and (
+        socket.bytesAvailable() or socket.waitForReadyRead(ANSWER_MS)
+    ):
         answer += socket.readAll().data()
     socket.disconnectFromServer()
     return answer == TOOK_THEM

@@ -147,6 +147,15 @@ from pyscopegui.ui import handoff
 # waiting on a double-click, and not for a machine running a thousand tests at once.
 handoff.CONNECT_MS = 10000
 handoff.ANSWER_MS = 20000
+if EARLY:
+    # The answer comes while the files are still being written, as it does now
+    # and then from a pyscopegui that is quick: it is there before it is waited for.
+    class Early(handoff.QLocalSocket):
+        def waitForBytesWritten(self, ms):
+            written = super().waitForBytesWritten(ms)
+            assert self.bytesAvailable() or self.waitForReadyRead(10000)
+            return written
+    handoff.QLocalSocket = Early
 import time
 started = time.monotonic()
 took = handoff.hand_over([Path(f) for f in sys.argv[2:]], sys.argv[1])
@@ -173,12 +182,13 @@ class Handed:
         return f"second pyscopegui: exit {self.code} after {self.seconds:.1f} s: {self.said!r}"
 
 
-def hand_over_from_a_second_pyscopegui(app, files, name):
+def hand_over_from_a_second_pyscopegui(app, files, name, early=False):
     """A second pyscopegui, as a process of its own -- a local socket is between
-    processes -- while this one's event loop answers."""
+    processes -- while this one's event loop answers. ``early``: the answer
+    is there before the second one waits for it."""
     started = time.monotonic()
     second = subprocess.Popen(
-        [sys.executable, "-c", SECOND, name, *map(str, files)],
+        [sys.executable, "-c", f"EARLY = {early}\n{SECOND}", name, *map(str, files)],
         cwd=PROJECT,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -211,6 +221,16 @@ def test_captures_that_come_before_the_window_wait_for_it(app, name):
         got = []
         listener.deliver(got.extend)
         assert [f.name for f in got] == ["early.pyscp"]
+    finally:
+        listener.close()
+
+
+def test_an_answer_that_is_there_before_it_is_waited_for_is_read(app, name):
+    """Waiting tells only of what comes after, so it was missed, and the second
+    pyscopegui opened the capture as well."""
+    listener = handoff.Listener(name)
+    try:
+        assert hand_over_from_a_second_pyscopegui(app, [Path("quick.pyscp")], name, early=True)
     finally:
         listener.close()
 
