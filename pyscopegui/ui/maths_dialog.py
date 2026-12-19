@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
 )
 
 from pyscopegui.core.maths import ONE, TWO, Maths
-from pyscopegui.ui import icons
+from pyscopegui.ui import event_colours, icons
 from pyscopegui.ui.dialog import Dialog
 from pyscopegui.ui.trigger_dialog import parse_time, time_text
 
@@ -95,7 +95,7 @@ class MathsDialog(Dialog):
         spans = QFormLayout(self.span_rows)
         spans.setContentsMargins(0, 0, 0, 0)
         spans.addRow("Over:", self.span)
-        self.problem = QLabel()
+        self.problem = event_colours.Problem()
         buttons = icons.on_buttons(QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)

@@ -3,6 +3,7 @@
 """The trigger toolbar, and what a plot draws with a trigger chosen."""
 
 import numpy as np
+from PySide6.QtWidgets import QApplication
 
 from pyscopegui.backends import demo
 from pyscopegui.ui.main_window import MainWindow
@@ -259,7 +260,7 @@ def test_two_plots_with_different_windows_are_held_by_the_same_trigger(window):
 def test_the_run_buttons_are_in_the_triggers_frame_and_still_work(window):
     frame = window.trigger_bar.frame
     for mode, button in window.instrument_bar.modes.items():
-        assert button.parent() is frame, mode
+        assert frame.isAncestorOf(button), mode
     window.instrument_bar.modes["auto"].click()
     assert window.instrument.running and window.instrument_bar.mode() == "auto"
     window.instrument_bar.modes["stop"].click()
@@ -267,17 +268,35 @@ def test_the_run_buttons_are_in_the_triggers_frame_and_still_work(window):
 
 
 def test_what_is_for_every_instrument_comes_before_the_line_and_the_rest_after(window):
-    bar = window.trigger_bar
+    bar, first, second = window.trigger_bar, *window.trigger_bar.frame.halves
     row = bar.frame.layout()
-    order = [row.itemAt(i).widget() for i in range(row.count())]
-    order = [widget for widget in order if widget is not None]
-    line = order.index(bar.divider)
-    before, after = order[:line], order[line + 1 :]
-    assert set(window.instrument_bar.modes.values()) <= set(before) and bar.position in before
-    assert bar.source in after and bar.edge in after and bar.level in after
+    assert [row.itemAt(i).widget() for i in range(3)] == [first, bar.divider, second]
+    for widget in (*window.instrument_bar.modes.values(), bar.position):
+        assert first.isAncestorOf(widget)
+    for widget in (bar.source, bar.edge, bar.level):
+        assert second.isAncestorOf(widget)
+
+
+def test_the_frame_goes_on_to_a_second_line_where_there_is_no_room(window):
+    frame = window.trigger_bar.frame
+    roomy = frame.sizeHint().width() + window.instrument_bar.sizeHint().width() + 200
+    window.resize(roomy, 800)
+    window.show()
+    QApplication.processEvents()
+    assert not frame.stacked and not frame.divider.isHidden()
+    assert window.minimumSizeHint().width() < frame.sizeHint().width()
+    window.resize(window.minimumSizeHint().width(), 800)
+    QApplication.processEvents()
+    assert frame.stacked and frame.divider.isHidden()
+    first, second = frame.halves
+    assert second.y() >= first.y() + first.height(), "one under the other"
+    assert frame.rect().contains(second.geometry()), "and all of it there"
+    window.resize(roomy, 800)
+    QApplication.processEvents()
+    assert not frame.stacked
 
 
 def test_force_is_not_for_an_instrument_that_cannot(window):
     window.instrument_bar.modes["auto"].click()
     assert window.instrument.running and not window.instrument_bar.force.isEnabled()
-    assert window.instrument_bar.force.parent() is window.trigger_bar.frame
+    assert window.trigger_bar.frame.isAncestorOf(window.instrument_bar.force)

@@ -105,6 +105,10 @@ scope's own screen agree:
 | Tektronix TDS and TPS 2000 | CH1 yellow, CH2 blue, CH3 magenta, CH4 green |
 | PicoScope 2000 series | A blue, B red, C green, D yellow, as Pico's PicoScope software has them |
 
+Scopes choose their colours for a black screen, and some, yellow above all, are faint on a light
+plot. Such a colour is drawn darker there, the same hue but easier to see, and one too dark for a
+dark plot is drawn lighter. A colour you choose yourself is drawn just as you chose it.
+
 A channel whose instrument has no colour for it -- the demo's, a logic input -- takes one by
 where it is in its own instrument. Either way a channel keeps its colour whatever else is
 opened beside it.

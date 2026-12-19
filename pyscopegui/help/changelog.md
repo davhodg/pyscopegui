@@ -28,6 +28,12 @@ since the last version, and comes out in the next one.
 
 ### Changed
 
+- A channel whose colour is faint on the plot's background is drawn in a darker or lighter shade
+  of it: a scope's yellow or cyan on a light plot above all. A colour chosen here is drawn as it
+  was chosen. The cursors, and what a dialog says is wrong, can be read in either theme too.
+- Where there is no room for the trigger toolbar or the plot's own bar on one line, at a large
+  text size or in a narrow window, it goes on to a second.
+- A setting that is not applied yet is bold and italic as well as amber.
 - A channel's **Scale** list, opened, has the range each scale comes to beside it, *1 V/div (±5 V)*, and
   what the Event Log says of a channel's range gives both as well, for the scale it is on and
   for the one suggested.

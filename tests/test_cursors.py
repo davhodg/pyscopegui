@@ -243,7 +243,7 @@ def test_a_picture_of_the_plot_has_the_cursors_and_their_readings_in_it(held, tm
         it, where the plot's grid tints it. The orange ramp's one vertical edge
         is far shorter than a cursor's line."""
         picture = QImage(str(path))
-        wanted = QColor(scope_view.CURSOR_COLOURS[0])
+        wanted = window.scope._cursor_lines[0][0].pen.color()
 
         def near(x, y):
             # The cursor's colour, or a shade darker: the grid's lines, drawn

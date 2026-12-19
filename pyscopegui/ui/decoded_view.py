@@ -25,7 +25,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, QTimer
-from PySide6.QtGui import QAction, QColor, QKeySequence
+from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -52,7 +52,8 @@ from pyscopegui.core.decoding import (
     UART,
     Decoding,
 )
-from pyscopegui.ui import fonts, icons
+from pyscopegui.core.events import ERROR
+from pyscopegui.ui import event_colours, fonts, icons
 from pyscopegui.ui.can_dialog import bitrate_text
 from pyscopegui.ui.column_widths import ColumnWidths
 from pyscopegui.ui.scope_view import ScopeView, time_text
@@ -61,8 +62,6 @@ from pyscopegui.ui.scope_view import ScopeView, time_text
 REFRESH_MS = 250
 HEADINGS = ("Time (s)", "Bus", "ID / address", "Type", "Data", "ACK", "Problem")
 TIME, BUS, ID, TYPE, DATA, ACK, PROBLEM = range(len(HEADINGS))
-#: What is read wrong is said in.
-WRONG = QColor("#d04040")
 NOTHING_DECODED = (
     "No channel is decoded. Add... decodes one, as does right-clicking a channel "
     "in the plot's list and choosing Decode as."
@@ -250,7 +249,8 @@ class Items(QAbstractTableModel):
         if role == Qt.DisplayRole:
             return texts(row)[index.column()]
         if role == Qt.ForegroundRole and row.item.error:
-            return WRONG
+            palette = QApplication.palette()
+            return event_colours.colour_for(ERROR, event_colours.dark_behind(palette))
         if role == Qt.FontRole and index.column() in (TIME, ID, DATA):
             return self._font
         if role == Qt.TextAlignmentRole and index.column() == TIME:

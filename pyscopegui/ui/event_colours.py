@@ -18,7 +18,9 @@ theme changed underneath is followed without being told.
 
 from __future__ import annotations
 
+from PySide6.QtCore import QEvent
 from PySide6.QtGui import QColor, QPalette
+from PySide6.QtWidgets import QLabel
 
 from pyscopegui.core.events import ERROR, GOOD, WARNING
 
@@ -64,3 +66,24 @@ def colour_for(level: str, dark: bool) -> QColor | None:
 
 def bold_for(level: str) -> bool:
     return level in BOLD
+
+
+class Problem(QLabel):
+    """What is wrong with what is filled in, under a dialog's fields, in the
+    colour a warning has in the theme there is."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._dark: bool | None = None
+        self._recolour()
+
+    def _recolour(self) -> None:
+        dark = dark_behind(self.palette())
+        if dark != self._dark:
+            self._dark = dark
+            self.setStyleSheet(f"color: {(DARK if dark else LIGHT)[WARNING]};")
+
+    def changeEvent(self, event) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.PaletteChange and hasattr(self, "_dark"):
+            self._recolour()

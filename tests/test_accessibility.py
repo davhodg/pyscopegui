@@ -385,6 +385,27 @@ def test_the_time_under_the_plots_is_wholly_in_view(app, scale):
         app.setFont(original)
 
 
+def test_the_plots_bar_goes_on_to_another_line_and_cuts_nothing(app, plot):
+    """At a large text size its last buttons lost their words."""
+    bar = plot.time.parentWidget()
+    controls = [w for w in bar.children() if isinstance(w, QWidget) and not w.isHidden()]
+    for width in (bar.sizeHint().width(), bar.sizeHint().width() // 2):
+        bar.resize(width, bar.height())
+        app.processEvents()
+        places = [control.geometry() for control in controls]
+        assert all(0 <= place.left() and place.right() <= width for place in places)
+        assert all(w.width() >= w.minimumSizeHint().width() for w in controls)
+        assert not any(a.intersects(b) for a, b in itertools.combinations(places, 2))
+    assert len({place.center().y() // 10 for place in places}) > 1, "on more lines than one"
+
+
+def test_a_setting_waiting_to_be_applied_is_marked_by_more_than_colour():
+    from pyscopegui.ui.instrument_view import MARKED, PENDING
+
+    for style in (MARKED, PENDING):
+        assert "bold" in style and "italic" in style
+
+
 def test_with_no_cursor_the_keys_move_nothing(plot):
     plot.cursors.setCurrentIndex(0)
     before = plot.cursor_time(0)

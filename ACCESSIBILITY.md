@@ -25,12 +25,10 @@ contrast theme. This page is what is aimed for, not a claim of conformance to a 
   beside it and **Y** choose what is in view from the keyboard.
 - Much of what is explained is in tooltips, which need a mouse held over a control. A screen
   reader can read them.
-- Traces are told apart on the plot by colour alone. In the light theme some of the colours the
-  scopes use, yellow and cyan above all, are faint: right-click a channel, or press the Menu key
-  on it, to choose another.
-- A setting that is typed and not yet applied, or that a scope does not have as the pane says, is
-  marked by its colour; only the second is explained in its tooltip as well.
-- At the largest text sizes the trigger toolbar is wider than a small screen.
+- Traces are told apart on the plot by colour alone. Each is in a shade that can be made out on
+  the light or the dark background, but a colour you choose is drawn as you chose it, and a
+  reference is drawn faded. Right-click a channel, or press the Menu key on it, to choose its
+  colour.
 
 It has not yet been tried with a screen reader or in a high contrast theme.
 
@@ -52,6 +50,10 @@ A change to what is on screen keeps to these:
 - **No font and no size in pixels written into a pane.** The fixed-pitch font comes from
   `pyscopegui/ui/fonts.py`, which follows the system's text size.
 - **Colour is not the only signal.** A word, a mark or a tooltip says it too.
+- **A colour drawn on the plot goes through `pyscopegui/ui/shades.py`**, which keeps its hue and
+  darkens or lightens it until it has the contrast it needs: 3:1 for a line, 4.5:1 for text.
+- **A row of controls that could be wide is a `WrapRow`**, from `pyscopegui/ui/wrap_row.py`, which
+  goes on to another line at a large text size.
 - **A new control can be reached with the keyboard and has a name**, a button that is only a
   symbol included. `tests/test_accessibility.py` fails for one without.
 - **A new dialog is made from `pyscopegui/ui/dialog.py`**, which starts the keyboard on the first

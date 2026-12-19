@@ -5,6 +5,7 @@
 from itertools import pairwise
 
 import pytest
+from PySide6.QtWidgets import QLabel
 
 from pyscopegui.core.triggers import (
     BETWEEN,
@@ -318,7 +319,7 @@ def test_the_details_need_a_bus_and_hex(app):
     from pyscopegui.ui.trigger_dialog import NO_BUS
 
     none = TriggerDialog(Condition(PROTOCOL), [])
-    assert any(label.text() == NO_BUS for label in none.findChildren(type(none.problem)))
+    assert any(label.text() == NO_BUS for label in none.findChildren(QLabel))
     dialog = TriggerDialog(
         Condition(PROTOCOL), [], buses=[("can:CAN", "CAN on CAN", "can"), ("i2c:D0", "I2C", "i2c")]
     )

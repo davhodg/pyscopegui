@@ -4,12 +4,12 @@
 and changed here when that is wanted."""
 
 import pytest
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QColorDialog
 
 from pyscopegui.backends import picoscope2000, rigol1000z, tektronix2000
 from pyscopegui.backends.base import Channel
-from pyscopegui.ui import scope_view
+from pyscopegui.ui import scope_view, shades
 from pyscopegui.ui.scope_view import CHOSEN_COLOURS, COLOURS, NAME
 from tests.test_rigol1000z import fake  # noqa: F401
 from tests.test_several import RIGOL, both  # noqa: F401  the demo and a pretend Rigol, open
@@ -17,6 +17,11 @@ from tests.test_several import RIGOL, both  # noqa: F401  the demo and a pretend
 
 def pen_colour(window, key):
     return window.scope._curves[key].opts["pen"].color().name()
+
+
+def seen(window, colour, least=shades.LINE):
+    """The shade of a colour that the plot's background leaves it in."""
+    return shades.against(colour, window.scope.palette().base().color(), least)
 
 
 def list_colour(window, key):
@@ -53,14 +58,14 @@ def test_a_channel_says_no_colour_unless_it_is_given_one():
 def test_the_plot_draws_a_channel_in_its_scopes_colour(both):  # noqa: F811
     window = both
     key = f"{RIGOL}:CH1"
-    assert pen_colour(window, key) == rigol1000z.COLOURS["CH1"]
-    assert list_colour(window, key) == rigol1000z.COLOURS["CH1"]
+    assert pen_colour(window, key) == seen(window, rigol1000z.COLOURS["CH1"])
+    assert list_colour(window, key) == seen(window, rigol1000z.COLOURS["CH1"], shades.TEXT)
 
 
 def test_a_channel_with_no_colour_of_its_own_is_given_one_by_where_it_is_in_its_instrument(both):  # noqa: F811
     window = both
-    assert pen_colour(window, "demo:A") == COLOURS[0]
-    assert pen_colour(window, "demo:B") == COLOURS[1]
+    assert pen_colour(window, "demo:A") == seen(window, COLOURS[0])
+    assert pen_colour(window, "demo:B") == seen(window, COLOURS[1])
 
 
 def test_opening_another_instrument_changes_nobodys_colour(window, app, fake):  # noqa: F811
@@ -75,6 +80,48 @@ def test_opening_another_instrument_changes_nobodys_colour(window, app, fake):  
     for key, colour in before.items():
         assert pen_colour(window, key) == colour, key
     window.close_instrument()
+
+
+@pytest.mark.parametrize("background", ["#ffffff", "#1e1e1e", "#000000"])
+@pytest.mark.parametrize(
+    "colours",
+    [
+        rigol1000z.COLOURS.values(),
+        tektronix2000.COLOURS.values(),
+        picoscope2000.COLOURS.values(),
+        COLOURS,
+    ],
+    ids=["rigol", "tektronix", "picoscope", "others"],
+)
+def test_every_colour_can_be_made_out_on_a_light_plot_and_a_dark_one(colours, background):
+    for least in (shades.LINE, shades.TEXT):
+        drawn = [shades.against(colour, background, least) for colour in colours]
+        assert all(shades.contrast(colour, background) >= least for colour in drawn)
+        assert len(set(drawn)) == len(drawn), "still no two the same"
+
+
+@pytest.mark.parametrize("background", ["#ffffff", "#000000"])
+def test_a_shade_is_of_the_same_hue_and_one_that_is_clear_is_left_alone(background):
+    yellow = rigol1000z.COLOURS["CH1"]
+    assert abs(QColor(shades.against(yellow, background)).hue() - QColor(yellow).hue()) <= 2
+    assert shades.against(yellow, "#000000") == yellow
+    assert shades.against("#ffffff", "#ffffff", shades.TEXT) != "#ffffff", "a grey has no hue"
+
+
+def test_the_traces_and_cursors_follow_the_theme(both):  # noqa: F811
+    window, key = both, f"{RIGOL}:CH1"
+    window.scope.cursors.setCurrentIndex(1)
+    before = window.scope.palette()
+    try:
+        for background in ("#101010", "#ffffff"):
+            palette = QPalette(before)
+            palette.setColor(QPalette.Base, QColor(background))
+            window.scope.setPalette(palette)
+            assert pen_colour(window, key) == shades.against(rigol1000z.COLOURS["CH1"], background)
+            line = window.scope._cursor_lines[0][0]
+            assert shades.contrast(line.pen.color(), background) >= shades.TEXT
+    finally:
+        window.scope.setPalette(before)
 
 
 def test_the_cursors_are_unlike_any_scopes_channels():
@@ -107,7 +154,7 @@ def test_going_back_to_its_own_colour(both):  # noqa: F811
     key = f"{RIGOL}:CH1"
     window.scope.set_colour(key, "#123456")
     window.scope.set_colour(key, "")
-    assert pen_colour(window, key) == rigol1000z.COLOURS["CH1"]
+    assert pen_colour(window, key) == seen(window, rigol1000z.COLOURS["CH1"])
     assert window.ctx.settings.get(CHOSEN_COLOURS) == {}
 
 
@@ -122,7 +169,7 @@ def test_choosing_from_the_list_asks_for_a_colour(both, monkeypatch):  # noqa: F
 
     monkeypatch.setattr(QColorDialog, "getColor", staticmethod(pick))
     window.scope.channel_list.colour_asked.emit(key, "choose")
-    assert asked == [(rigol1000z.COLOURS["CH1"], "Colour of DS1054Z CH1")]
+    assert asked == [(seen(window, rigol1000z.COLOURS["CH1"]), "Colour of DS1054Z CH1")]
     assert pen_colour(window, key) == "#00ff00"
 
 
@@ -145,7 +192,7 @@ def test_two_scopes_of_one_model_can_be_told_apart(window, app, fake):  # noqa: 
         window.choose(name)
         window.open_instrument()
         wait_for(app, lambda: window.instrument.is_open)
-    assert pen_colour(window, f"{RIGOL}:CH1") == rigol1000z.COLOURS["CH1"]
+    assert pen_colour(window, f"{RIGOL}:CH1") == seen(window, rigol1000z.COLOURS["CH1"])
     assert pen_colour(window, f"{RIGOL}#2:CH1") == "#ffffff"
     for name in (RIGOL, f"{RIGOL}#2"):
         window.choose(name)
@@ -157,7 +204,7 @@ def test_a_colour_saved_wrong_by_hand_is_the_scopes_own(both):  # noqa: F811
     key = f"{RIGOL}:CH1"
     window.ctx.settings.set(CHOSEN_COLOURS, {key: "not a colour", "demo:A": 7})
     window.scope._rebuild()
-    assert pen_colour(window, key) == rigol1000z.COLOURS["CH1"]
+    assert pen_colour(window, key) == seen(window, rigol1000z.COLOURS["CH1"])
 
 
 def test_the_list_offers_its_own_colour_back_only_once_one_was_chosen(both):  # noqa: F811

@@ -58,10 +58,17 @@ NOTHING = "This instrument has nothing to set."
 NONE_ADDED = "No instrument. Add instrument, on the toolbar, puts one here."
 #: Behind what has been typed and not yet applied: Enter, or leaving the
 #: box, applies it. The amber pycangui uses for the same thing.
-PENDING = "QLineEdit { background-color: rgba(230, 150, 0, 70); }"
+#: Bold and italic too, for whoever cannot tell it from the background.
+PENDING = (
+    "QLineEdit { background-color: rgba(230, 150, 0, 70); font-weight: bold; font-style: italic; }"
+)
+#: And said to a screen reader, which says neither.
+NOT_APPLIED = "typed, and not applied yet: Enter applies it"
 #: Behind a setting the instrument does not have as the pane says, or not yet:
 #: the same amber, for the same thing -- not yet applied.
-MARKED = "{kind} {{ background-color: rgba(230, 150, 0, 70); }}"
+MARKED = (
+    "{kind} {{ background-color: rgba(230, 150, 0, 70); font-weight: bold; font-style: italic; }}"
+)
 READ_TIP = (
     "Read the scope's own settings into this pane: what it was set to\n"
     "at the bench. Amber marks what the scope has that the pane does not."
@@ -376,6 +383,7 @@ class InstrumentView(QWidget):
             )
             control.setStyleSheet(MARKED.format(kind=kind) if why else "")
             control.setToolTip(f"{plain}\n\n{why}" if why and plain else why or plain)
+            control.setAccessibleDescription(why or "")
 
     def show_settings(self, settings: tuple[Setting, ...], values: dict) -> None:
         """Show these settings, at the values saved for them or their defaults."""
@@ -563,6 +571,7 @@ class InstrumentView(QWidget):
     def _show_pending(self, line: QLineEdit) -> None:
         waiting = line.text().strip() != line.property("taken")
         line.setStyleSheet(PENDING if waiting else "")
+        line.setAccessibleDescription(NOT_APPLIED if waiting else "")
 
     def _take_text(self, setting: Setting, line: QLineEdit) -> None:
         text = line.text().strip()

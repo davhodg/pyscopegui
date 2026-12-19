@@ -27,7 +27,7 @@ from pyscopegui.core.decoding import (
     CanSetup,
 )
 from pyscopegui.core.sharing import GROUP, is_group
-from pyscopegui.ui import icons
+from pyscopegui.ui import event_colours, icons
 from pyscopegui.ui.dialog import Dialog
 
 AUTOMATIC = "Found from the signal"
@@ -145,8 +145,7 @@ class CanDialog(Dialog):
         buttons = icons.on_buttons(QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
-        self.problem = QLabel()
-        self.problem.setStyleSheet("color: #d08000;")
+        self.problem = event_colours.Problem()
         layout = QVBoxLayout(self)
         layout.addLayout(form)
         layout.addWidget(self.problem)

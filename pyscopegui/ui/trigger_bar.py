@@ -19,9 +19,10 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from PySide6.QtCore import QRectF
+from PySide6.QtCore import QEvent, QRectF, QSize
 from PySide6.QtGui import QColor, QPainter, QPalette, QPen
 from PySide6.QtWidgets import (
+    QBoxLayout,
     QComboBox,
     QDoubleSpinBox,
     QFrame,
@@ -30,6 +31,7 @@ from PySide6.QtWidgets import (
     QSpinBox,
     QToolBar,
     QToolButton,
+    QWidget,
 )
 
 from pyscopegui.backends.base import ANALOG, Channel
@@ -119,6 +121,69 @@ class Border(QFrame):
         painter.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 4, 4)
 
 
+class Halves(Border):
+    """Two rows of controls with a line between them: side by side where there is
+    room, and one under the other where there is not, at a large text size or
+    in a narrow window. On one line only, it was the least the window could be."""
+
+    def __init__(self, first: QWidget, second: QWidget) -> None:
+        super().__init__()
+        self.first, self.second = first, second
+        self.divider = QFrame()
+        self.divider.setFrameShape(QFrame.VLine)
+        self.divider.setFrameShadow(QFrame.Sunken)
+        self._box = QBoxLayout(QBoxLayout.LeftToRight, self)
+        self._box.setContentsMargins(4, 2, 6, 2)
+        self._box.setSpacing(4)
+        for part in (first, self.divider, second):
+            self._box.addWidget(part)
+        self._box.addStretch()
+
+    @property
+    def halves(self) -> tuple[QWidget, QWidget]:
+        return self.first, self.second
+
+    @property
+    def stacked(self) -> bool:
+        return self._box.direction() == QBoxLayout.TopToBottom
+
+    def _across(self) -> int:
+        """How wide it is on one line."""
+        margins = self._box.contentsMargins()
+        parts = (self.first, self.divider, self.second)
+        return (
+            sum(part.sizeHint().width() for part in parts)
+            + 2 * self._box.spacing()
+            + margins.left()
+            + margins.right()
+        )
+
+    def sizeHint(self) -> QSize:
+        return QSize(self._across(), super().sizeHint().height())
+
+    def minimumSizeHint(self) -> QSize:
+        margins = self._box.contentsMargins()
+        widest = max(part.sizeHint().width() for part in (self.first, self.second))
+        return QSize(widest + margins.left() + margins.right(), super().minimumSizeHint().height())
+
+    def _arrange(self) -> None:
+        stack = self.width() < self._across()
+        if stack != self.stacked:
+            self.divider.setVisible(not stack)
+            self._box.setDirection(QBoxLayout.TopToBottom if stack else QBoxLayout.LeftToRight)
+            self.updateGeometry()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._arrange()
+
+    def event(self, event) -> bool:
+        done = super().event(event)
+        if event.type() == QEvent.LayoutRequest and hasattr(self, "_box"):
+            self._arrange()  # something in it was shown or hidden, or says more
+        return done
+
+
 class TriggerBar(QToolBar):
     def __init__(self, session: Session, ctx: Context, modes: tuple = ()) -> None:
         super().__init__("Trigger")
@@ -190,9 +255,9 @@ class TriggerBar(QToolBar):
 
         # In a frame of its own: on one line with the run buttons, the four
         # boxes are otherwise not seen to be one thing, the trigger.
-        self.frame = Border()
-        row = QHBoxLayout(self.frame)
-        row.setContentsMargins(4, 2, 6, 2)
+        run, waits = QWidget(), QWidget()
+        row = QHBoxLayout(run)
+        row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(2)
         # For every instrument that is open: how it runs, and where the trigger sits.
         for button in modes:
@@ -203,13 +268,10 @@ class TriggerBar(QToolBar):
         row.addWidget(self.position)
         row.addWidget(self.lead_label)
         row.addWidget(self.lead)
-        #: Between what is for all of them and what is for the one chosen.
-        self.divider = QFrame()
-        self.divider.setFrameShape(QFrame.VLine)
-        self.divider.setFrameShadow(QFrame.Sunken)
-        row.addSpacing(4)
-        row.addWidget(self.divider)
-        row.addSpacing(2)
+        row.addStretch()
+        row = QHBoxLayout(waits)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(2)
         # For the instrument chosen: what it waits for.
         row.addWidget(self.label)
         row.addWidget(self.source)
@@ -219,6 +281,10 @@ class TriggerBar(QToolBar):
             row.addWidget(widget)
         row.addWidget(self.details)
         row.addWidget(self.said)
+        row.addStretch()
+        #: With a line between what is for all of them and what is for the one chosen.
+        self.frame = Halves(run, waits)
+        self.divider = self.frame.divider
         self.addWidget(self.frame)
         self.show_leads()
         self.show_usable()

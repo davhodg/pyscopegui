@@ -221,7 +221,7 @@ for what is on the end of the channel, and **Coupling**.
 
 A [Rigol](rigol.md) or a [Tektronix](tektronix.md) set up from here holds its settings
 itself, and they can be turned at the bench as well. So the pane says whether the scope has
-what the pane shows, and a setting it does not have is **amber**.
+what the pane shows, and a setting it does not have is **amber**, in bold italic.
 
 **When it is opened**, the scope is asked how it is set, and nothing on it is changed. A
 setting it has otherwise is amber, with what the scope has in its tip, and the

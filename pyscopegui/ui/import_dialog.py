@@ -41,7 +41,7 @@ from pyscopegui.core.capture_file import (
     guess_layout,
     rows,
 )
-from pyscopegui.ui import icons
+from pyscopegui.ui import event_colours, icons
 from pyscopegui.ui.column_widths import ColumnWidths
 from pyscopegui.ui.dialog import Dialog
 
@@ -101,8 +101,7 @@ class ImportDialog(Dialog):
         self.columns_widths = ColumnWidths(
             self.columns, settings, "import.columns", fixed={ROLE: role.sizeHint().width()}
         )
-        self.problem = QLabel()
-        self.problem.setStyleSheet("color: #d08000;")
+        self.problem = event_colours.Problem()
 
         self.columns.itemChanged.connect(lambda _item: self._check())
         self.buttons = icons.on_buttons(

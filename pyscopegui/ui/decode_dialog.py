@@ -36,7 +36,7 @@ from pyscopegui.core.decoding import (
 )
 from pyscopegui.core.parallel_decode import BOTH, FALLING, RISING, SELECT
 from pyscopegui.core.uart_decode import BAUDS, EVEN, NONE, ODD
-from pyscopegui.ui import icons
+from pyscopegui.ui import event_colours, icons
 from pyscopegui.ui.dialog import Dialog
 
 #: For a line that is not there: SPI's chip select, one of its data lines.
@@ -81,8 +81,7 @@ class BusDialog(Dialog):
         self.threshold.setSuffix(" V")
         self.threshold.setValue(LOGIC_THRESHOLD)
         self.threshold.setToolTip(THRESHOLD_TIP)
-        self.problem = QLabel()
-        self.problem.setStyleSheet("color: #d08000;")
+        self.problem = event_colours.Problem()
         buttons = icons.on_buttons(QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)

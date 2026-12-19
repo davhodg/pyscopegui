@@ -58,7 +58,7 @@ from pyscopegui.core.triggers import (
     parse_data,
     parse_id,
 )
-from pyscopegui.ui import icons
+from pyscopegui.ui import event_colours, icons
 from pyscopegui.ui.dialog import Dialog
 
 #: A time as it is said, to seconds.
@@ -222,8 +222,7 @@ class TriggerDialog(Dialog):
                 self.nth.setValue(1)
                 self.nth.setEnabled(False)
                 self.nth.setToolTip(CANNOT_TIP)
-        self.problem = QLabel()
-        self.problem.setStyleSheet("color: #d08000;")
+        self.problem = event_colours.Problem()
         buttons = icons.on_buttons(QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)

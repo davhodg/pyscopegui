@@ -50,7 +50,6 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QFileDialog,
-    QHBoxLayout,
     QInputDialog,
     QLabel,
     QMenu,
@@ -71,12 +70,13 @@ from pyscopegui.core.acquire import AUTO, AUTO_S, SINGLE, STOP, Acquisition
 from pyscopegui.core.capture import Bit, Capture, Record
 from pyscopegui.core.context import Context
 from pyscopegui.core.decoding import PROTOCOLS
+from pyscopegui.core.events import ERROR
 from pyscopegui.core.maths import Maths
 from pyscopegui.core.measure import Measured, measure_held
 from pyscopegui.core.ranges import OVER
 from pyscopegui.core.session import Session, Unit
 from pyscopegui.core.triggers import PROTOCOL, RUNT, WINDOW
-from pyscopegui.ui import fonts, icons
+from pyscopegui.ui import event_colours, fonts, icons, shades
 from pyscopegui.ui.can_dialog import CanDialog
 from pyscopegui.ui.column_widths import ColumnWidths
 from pyscopegui.ui.decode_dialog import I2cDialog, ParallelDialog, SpiDialog, UartDialog
@@ -84,6 +84,7 @@ from pyscopegui.ui.maths_dialog import MathsDialog
 from pyscopegui.ui.persist import remember
 from pyscopegui.ui.progress import CancelledError, with_progress
 from pyscopegui.ui.spin import SequenceSpin
+from pyscopegui.ui.wrap_row import WrapRow
 
 # Enough for a channel's name and how it is set, which is all there is to
 # list with no cursor; the plot takes whatever is left.
@@ -187,8 +188,7 @@ COPY_PICTURE_TIP = (
 #: Where the last export went, kept so the next one starts there.
 EXPORT_FOLDER = "export.folder"
 PICK_TIP = "How the channel is set up. Click it to change that in the Instrument pane."
-#: What a channel over its range is marked in, beside how it is set up.
-OVER_COLOUR = QColor("#d04040")
+#: How a channel over its range is marked, beside how it is set up.
 OVER_MARK = "Over range"
 #: Thirty redraws a second: smooth, and each one is a few thousand points.
 REDRAW_MS = 33
@@ -232,8 +232,8 @@ PLOT_KEYS = (
 PLOT_MARGINS = (3, 3, 3, 8)
 #: How far Left and Right move a cursor, as shares of the time in view.
 CURSOR_STEP, CURSOR_BIG_STEP = 1 / 100, 1 / 10
-#: How thick a cursor is drawn, and the one that the keys move.
-CURSOR_WIDTH, CURSOR_PICKED = 1, 2
+#: How thick a cursor is drawn, the one that the keys move, and one under the mouse.
+CURSOR_WIDTH, CURSOR_PICKED, CURSOR_HELD = 1, 2, 3
 #: How near a sample, in samples, is on it: what rounding leaves.
 ON_A_SAMPLE = 1e-3
 #: Said in place of a reading where nothing is held: before the oldest
@@ -447,7 +447,8 @@ class ChannelList(QTreeWidget):
             kind, text = marks.get(key, ("", ""))
             if kind == OVER:
                 item.setText(DETAIL, f"{OVER_MARK} · {detail}" if detail else OVER_MARK)
-                item.setForeground(DETAIL, QBrush(OVER_COLOUR))
+                dark = event_colours.dark_behind(self.palette())
+                item.setForeground(DETAIL, QBrush(event_colours.colour_for(ERROR, dark)))
             else:
                 item.setText(DETAIL, detail)
                 item.setData(DETAIL, Qt.ForegroundRole, None)
@@ -663,7 +664,7 @@ class ScopeView(QWidget):
         clear = icons.beside(QPushButton("Clear history"), icons.CLEAR)
         clear.setToolTip("Throw away the samples collected so far, for every channel")
         clear.clicked.connect(self.session.clear)
-        bar = QHBoxLayout()
+        bar = WrapRow()
         bar.addWidget(QLabel("Time:"))
         bar.addWidget(self.time)
         bar.addWidget(self.window_s)
@@ -753,7 +754,7 @@ class ScopeView(QWidget):
         right = QWidget()
         column = QVBoxLayout(right)
         column.setContentsMargins(2, 2, 2, 2)
-        column.addLayout(bar)
+        column.addWidget(bar)
         column.addWidget(self.cursor_times)
         column.addWidget(self.plots, 1)
 
@@ -820,12 +821,15 @@ class ScopeView(QWidget):
                 axis = plot.getAxis(side)
                 axis.setPen(text)
                 axis.setTextPen(text)
+        self._background = background
 
     def changeEvent(self, event) -> None:
         # The theme was changed under Tools > Settings, or by the system.
         if event.type() == QEvent.PaletteChange and hasattr(self, "digital"):
             self._follow_theme()
-            if hasattr(self, "_axis"):
+            if hasattr(self, "_values_timer"):
+                # Every trace and cursor again, in the shade for what is behind it now.
+                self._rebuild()
                 self._label_axes()
         super().changeEvent(event)
 
@@ -850,18 +854,23 @@ class ScopeView(QWidget):
             # Which of its instrument's channels it is, not of everything open:
             # opening another instrument does not change anybody's colour.
             number = place[unit.name] = place.get(unit.name, -1) + 1
-            self._colours[key] = (
-                chosen.get(key) or record.channel.colour or COLOURS[number % len(COLOURS)]
+            # One chosen here is as it was chosen.
+            self._colours[key] = chosen.get(key) or shades.against(
+                record.channel.colour or COLOURS[number % len(COLOURS)], self._background
             )
         self._names = {key: self.session.name_of(unit, r.channel) for key, unit, r in entries}
-        #: What each is drawn in: its colour, or that faded for a reference.
-        drawn: dict[str, str] = {}
+        #: What each is written in, in the list: its colour, in a shade that can be
+        #: read, or that faded for a reference.
+        written: dict[str, str] = {}
         for key, unit, record in entries:
             reference = unit.instrument is not None and unit.instrument.reference
             colour = QColor(self._colours[key])
             if reference:
                 colour.setAlpha(REFERENCE_ALPHA)
-            drawn[key] = colour.name(QColor.HexArgb)
+            if reference or key in chosen:
+                written[key] = colour.name(QColor.HexArgb)
+            else:
+                written[key] = shades.against(colour, self._background, shades.TEXT)
             pen = pg.mkPen(colour, width=1)
             if record.channel.kind == ANALOG:
                 curve = self.analog.plot(pen=pen)
@@ -880,7 +889,7 @@ class ScopeView(QWidget):
             for decoded in unit.capture.decodings
         }
         self.channel_list.makers = self._maths_makers()
-        self.channel_list.fill(self._names, drawn, self._hidden, details, set(chosen))
+        self.channel_list.fill(self._names, written, self._hidden, details, set(chosen))
         self.channel_list.mark_ranges(self.session.range_marks)
         # Cleared with everything else, so put back: left out of the fitting
         # of the axes, or the voltage axis would always stretch to the level.
@@ -987,7 +996,11 @@ class ScopeView(QWidget):
                     units.add(record.channel.unit)
             item = self.analog.getAxis(side)
             item.setLabel(units=units.pop() if len(units) == 1 else None)
-            colour = QColor(self._colours[keys[0]]) if len(keys) == 1 and axis == Y2 else text
+            colour = text
+            if len(keys) == 1 and axis == Y2:
+                colour = QColor(
+                    shades.against(self._colours[keys[0]], self._background, shades.TEXT)
+                )
             item.setTextPen(colour)
             item.setPen(colour)
 
@@ -1417,9 +1430,13 @@ class ScopeView(QWidget):
         self._picked_cursor = number
         for which, lines in enumerate(self._cursor_lines):
             thick = self.cursor_count() == 2 and which == number
+            colour = shades.against(CURSOR_COLOURS[which], self._background, shades.TEXT)
             for line in lines:
                 width = CURSOR_PICKED if thick else CURSOR_WIDTH
-                line.setPen(pg.mkPen(CURSOR_COLOURS[which], width=width))
+                line.setPen(pg.mkPen(colour, width=width))
+                line.setHoverPen(pg.mkPen(colour, width=CURSOR_HELD))
+                if (label := getattr(line, "label", None)) is not None:
+                    label.setColor(colour)
 
     def eventFilter(self, watched, event) -> bool:
         if event.type() == QEvent.KeyPress and watched in (self.analog, self.digital):
