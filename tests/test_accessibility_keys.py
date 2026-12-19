@@ -3,6 +3,9 @@
 """Tooltips from the keyboard, what a screen reader is told, traces told apart by
 shape, and the plot zoomed and moved without a mouse."""
 
+import gc
+import weakref
+
 import numpy as np
 import pytest
 from PySide6.QtCore import QSettings, Qt
@@ -232,6 +235,22 @@ def test_there_is_no_shape_in_a_gap(app):
     marks = plot_marks.Marks(curve, 0)
     marks.show_on(0.0, 3.0, "#000000")
     assert np.isfinite(marks.getData()[1]).all()
+
+
+@pytest.mark.parametrize("curve_first", [True, False])
+def test_a_curve_and_its_shapes_can_be_let_go_of_in_either_order(app, curve_first):
+    """Freed twice over is a crash, which takes the whole run with it."""
+    import pyqtgraph as pg
+
+    for _ in range(20):
+        held = [pg.PlotDataItem([0.0, 1.0], [1.0, 1.0])]
+        gone = weakref.ref(held[0])
+        held.append(plot_marks.Marks(held[0], 0))
+        held[1].show_on(0.0, 1.0, "#000000")
+        del held[0 if curve_first else 1]
+        held.clear()
+        gc.collect()
+        assert gone() is None
 
 
 def test_shapes_stay_at_the_same_times_as_the_plot_scrolls():

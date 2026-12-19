@@ -16,6 +16,7 @@ millisecond would be a solid band of them.
 from __future__ import annotations
 
 import math
+import weakref
 
 import numpy as np
 import pyqtgraph as pg
@@ -78,19 +79,21 @@ class Marks(pg.ScatterPlotItem):
         super().__init__(pxMode=True)
         self.setParentItem(curve)
         self.index = index
-        self._curve = curve
+        # Not kept alive from here: were this the last to hold it, letting go of
+        # the shapes would free the curve, which frees its shapes: twice, a crash.
+        self._curve = weakref.ref(curve)
 
     def take_off(self) -> None:
         """Off its curve, which is about to go."""
         if (scene := self.scene()) is not None:
             scene.removeItem(self)
         self.setParentItem(None)
-        self._curve = None
 
     def show_on(self, low: float, high: float, colour: str) -> None:
         """Put them on the curve as it now is, between these two times."""
         # What the curve was given, not what it draws: that is thinned out.
-        xs, ys = self._curve.xData, self._curve.yData
+        curve = self._curve()
+        xs, ys = (None, None) if curve is None else (curve.xData, curve.yData)
         if xs is None or not len(xs):
             self.clear()
             return
