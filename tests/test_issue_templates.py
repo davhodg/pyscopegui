@@ -21,10 +21,16 @@ def read(name: str) -> str:
 
 
 def test_each_form_has_what_github_needs():
-    for name in ("bug_report.yml", "feature_request.yml", "question.yml"):
+    for name in ("bug_report.yml", "feature_request.yml", "question.yml", "accessibility.yml"):
         text = read(name)
         assert text.startswith("name: "), name
         assert "\ndescription: " in text and "\nbody:\n" in text, name
+
+
+def test_the_accessibility_form_and_its_policy_point_at_each_other():
+    policy = (ROOT / "ACCESSIBILITY.md").read_text(encoding="utf-8")
+    assert "pyscopegui/issues/new?template=accessibility.yml" in policy
+    assert "pyscopegui/blob/master/ACCESSIBILITY.md" in read("accessibility.yml")
 
 
 def test_security_reports_go_where_the_policy_sends_them():

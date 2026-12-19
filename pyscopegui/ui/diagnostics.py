@@ -24,7 +24,6 @@ from pathlib import Path
 
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
-    QDialog,
     QDialogButtonBox,
     QFileDialog,
     QPlainTextEdit,
@@ -35,6 +34,7 @@ from PySide6.QtWidgets import (
 from pyscopegui import backends
 from pyscopegui.core import memory, udp_reach
 from pyscopegui.ui import fonts, icons
+from pyscopegui.ui.dialog import Dialog
 
 #: How many warnings and errors the window keeps for the report.
 RECENT_PROBLEMS = 20
@@ -211,7 +211,7 @@ def sections(window) -> list[str]:
 
 
 # --- the window -----------------------------------------------------------------------------
-class DiagnosticsDialog(QDialog):
+class DiagnosticsDialog(Dialog):
     """The report, to read, refresh, copy or save. One, brought forward when asked again."""
 
     def __init__(self, parent: QWidget, make: Callable[[], str], ctx) -> None:

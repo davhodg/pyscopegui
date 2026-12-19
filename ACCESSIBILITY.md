@@ -1,0 +1,60 @@
+# Accessibility
+
+pyscopegui should be usable by anybody who measures with an oscilloscope or a logic analyser,
+including people who use a keyboard and no mouse, a screen reader, large text, or a high
+contrast theme. This page is what is aimed for, not a claim of conformance to a standard.
+
+## What is aimed for
+
+- **Keyboard.** Everything can be reached and used without a mouse, the control that has the
+  focus can be seen, and nothing traps it.
+- **Screen readers.** Every control has a name that says what it does.
+- **Text size and scaling.** The window follows the system's text size and display scaling, and
+  stays usable at twice the ordinary size.
+- **Colour.** Colour is never the only thing that says something, and what is coloured can be
+  read in the light, dark and high contrast themes.
+- **The command line.** A failure says why and exits with a code that is not zero.
+
+## Known limitations
+
+- What the **plots** show is not described to a screen reader. What each channel reads at the
+  cursors is in the channel list, and what it measures is in the Measurements pane.
+- Warnings, errors and the end of a run are not announced to a screen reader: they are in the
+  Event Log.
+- Zooming the plot, and dragging it along or up and down, need a mouse. **Time**, the seconds
+  beside it and **Y** choose what is in view from the keyboard.
+- Much of what is explained is in tooltips, which need a mouse held over a control. A screen
+  reader can read them.
+- Traces are told apart on the plot by colour alone. In the light theme some of the colours the
+  scopes use, yellow and cyan above all, are faint: right-click a channel, or press the Menu key
+  on it, to choose another.
+- A setting that is typed and not yet applied, or that a scope does not have as the pane says, is
+  marked by its colour; only the second is explained in its tooltip as well.
+- At the largest text sizes the trigger toolbar is wider than a small screen.
+
+It has not yet been tried with a screen reader or in a high contrast theme.
+
+## Reporting a barrier
+
+Use the
+[accessibility form](https://github.com/davhodg/pyscopegui/issues/new?template=accessibility.yml).
+Say what you were trying to do, what happened, and the operating system, text size, theme or
+assistive technology where it matters. You do not need to say why you work the way you do.
+
+pyscopegui is looked after by one person, [@davhodg](https://github.com/davhodg), in their own
+time, so no date is promised. Every report is read and answered, with a way round where there is
+one, and you are asked whether a fix works before the issue is closed.
+
+## For contributors
+
+A change to what is on screen keeps to these:
+
+- **No font and no size in pixels written into a pane.** The fixed-pitch font comes from
+  `pyscopegui/ui/fonts.py`, which follows the system's text size.
+- **Colour is not the only signal.** A word, a mark or a tooltip says it too.
+- **A new control can be reached with the keyboard and has a name**, a button that is only a
+  symbol included. `tests/test_accessibility.py` fails for one without.
+- **A new dialog is made from `pyscopegui/ui/dialog.py`**, which starts the keyboard on the first
+  field, and is added to the dialogs that test looks at.
+
+Try it with the text size turned up, and with the keyboard alone, before sending it.

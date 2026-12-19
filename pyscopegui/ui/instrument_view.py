@@ -29,6 +29,7 @@ Each channel's Enabled is on the line with the channels' tabs.
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QContextMenuEvent
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -38,6 +39,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMenu,
     QPushButton,
     QStackedWidget,
     QStyledItemDelegate,
@@ -88,7 +90,7 @@ CLOSE_TIP = (
 #: and a word on every tab would have three of them scrolling.
 OPEN_MARK = " \u25cf"
 OPEN_SAID, CLOSED_SAID = "Open.", "Not open."
-REMOVE_TIP = "The cross closes this instrument and takes it out of the pane."
+REMOVE_TIP = "The cross, or Delete, closes this instrument and takes it out of the pane."
 
 
 def _nearest_index(choices: tuple, value: object) -> int:
@@ -170,6 +172,42 @@ class Picker(QComboBox):
         super().showPopup()
 
 
+class InstrumentTabs(QTabBar):
+    """The instruments' tabs. Their crosses need a mouse: Delete is the same for
+    the tab chosen, and the Menu key or a right-click offers it."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setAccessibleName("Instruments")
+
+    def keyPressEvent(self, event) -> None:
+        if event.key() == Qt.Key_Delete and self.currentIndex() >= 0:
+            self.tabCloseRequested.emit(self.currentIndex())
+            return
+        super().keyPressEvent(event)
+
+    def menu(self, index: int) -> QMenu:
+        """What can be done with this tab's instrument."""
+        menu = QMenu(self)
+        remove = menu.addAction(
+            f"Remove {self.tabText(index).removesuffix(OPEN_MARK)}",
+            lambda: self.tabCloseRequested.emit(index),
+        )
+        icons.beside(remove, icons.REMOVE)
+        return menu
+
+    def contextMenuEvent(self, event) -> None:
+        by_mouse = event.reason() == QContextMenuEvent.Mouse
+        index = self.tabAt(event.pos()) if by_mouse else self.currentIndex()
+        if index >= 0:
+            at = event.globalPos()
+            if not by_mouse:
+                at = self.mapToGlobal(self.tabRect(index).bottomLeft())
+            menu = self.menu(index)
+            menu.exec(at)
+            menu.deleteLater()
+
+
 class InstrumentView(QWidget):
     #: Key, the new value, and whether it takes effect without a restart.
     changed = Signal(str, object, bool)
@@ -190,7 +228,7 @@ class InstrumentView(QWidget):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(6, 6, 6, 6)
         #: One tab for each instrument in use.
-        self.instruments = QTabBar()
+        self.instruments = InstrumentTabs()
         self.instruments.setExpanding(False)
         self.instruments.setDrawBase(False)
         self.instruments.setToolTip(
@@ -279,6 +317,9 @@ class InstrumentView(QWidget):
             bar.setTabData(index, name)
             tip = f"{title}\n{OPEN_SAID if is_open else CLOSED_SAID}"
             bar.setTabToolTip(index, f"{tip}\n{REMOVE_TIP}")
+            for side in (QTabBar.LeftSide, QTabBar.RightSide):
+                if (cross := bar.tabButton(index, side)) is not None:
+                    cross.setAccessibleName(f"Remove {short}")
             if name == chosen:
                 bar.setCurrentIndex(index)
         bar.blockSignals(False)
@@ -400,6 +441,10 @@ class InstrumentView(QWidget):
         if not setting.live and not isinstance(control, QLineEdit | Picker):
             tip = f"{tip}\n{RESTARTS}" if tip else RESTARTS
         control.setToolTip(tip)
+        # Its label on screen is not always said with it: one beside another has
+        # none of its own, and "Scale" is there once for each channel.
+        channel = setting.group if setting.group.startswith(CHANNEL) else ""
+        control.setAccessibleName(f"{setting.label}, {channel}" if channel else setting.label)
         self.controls[setting.key] = control
         return control
 
@@ -473,6 +518,7 @@ class InstrumentView(QWidget):
             box = QGroupBox(CHANNEL.strip())
             column = QVBoxLayout(box)
             self.tabs = QTabBar()
+            self.tabs.setAccessibleName("Channels")
             self.tabs.setExpanding(False)
             self.tabs.setDrawBase(False)
             self.tabs.setToolTip(

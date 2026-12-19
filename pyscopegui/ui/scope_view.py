@@ -29,13 +29,22 @@ moved in it.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 import pyqtgraph as pg
 from PySide6.QtCore import QCoreApplication, QEvent, Qt, QTimer, Signal
-from PySide6.QtGui import QBrush, QColor, QFontMetrics, QGuiApplication, QPalette, QPixmap
+from PySide6.QtGui import (
+    QBrush,
+    QColor,
+    QContextMenuEvent,
+    QFontMetrics,
+    QGuiApplication,
+    QPalette,
+    QPixmap,
+)
 from PySide6.QtWidgets import (
     QColorDialog,
     QComboBox,
@@ -209,8 +218,24 @@ CURSORS_TIP = (
     "each channel read there, to the nearest sample. Two also give the time\n"
     "between them and how far each channel moved in it.\n"
     "A cursor stays at its time when the plot moves on. Choosing here again\n"
-    "brings any that are out of sight back into view."
+    "brings any that are out of sight back into view.\n"
+    "\n"
+    "From the keyboard, with a plot focused (Tab to it): 1 or 2 picks a cursor,\n"
+    "and Left and Right move it a hundredth of the time in view, with Shift a\n"
+    "tenth, and with Ctrl to the previous or next sample."
 )
+PLOT_KEYS = (
+    "With cursors on: 1 or 2 picks one; Left and Right move it a hundredth of the "
+    "time in view, Shift with them a tenth, Ctrl with them to the previous or next sample."
+)
+#: Room round a plot, in pixels: left, top, right, bottom. See ScopeView.
+PLOT_MARGINS = (3, 3, 3, 8)
+#: How far Left and Right move a cursor, as shares of the time in view.
+CURSOR_STEP, CURSOR_BIG_STEP = 1 / 100, 1 / 10
+#: How thick a cursor is drawn, and the one that the keys move.
+CURSOR_WIDTH, CURSOR_PICKED = 1, 2
+#: How near a sample, in samples, is on it: what rounding leaves.
+ON_A_SAMPLE = 1e-3
 #: Said in place of a reading where nothing is held: before the oldest
 #: sample, after the newest, or in a gap.
 NOTHING_HELD = "\u2014"
@@ -267,6 +292,7 @@ class ChannelList(QTreeWidget):
 
     def __init__(self) -> None:
         super().__init__()
+        self.setAccessibleName("Channels")
         self.setColumnCount(DETAIL + 1)
         self.set_cursors(0)
         self.setRootIsDecorated(False)
@@ -289,8 +315,21 @@ class ChannelList(QTreeWidget):
         self.itemClicked.connect(
             lambda item, _column: self.picked.emit(item.data(NAME, Qt.UserRole))
         )
+        # Enter on a channel, for somebody who is not clicking it.
+        self.itemActivated.connect(
+            lambda item, _column: self.picked.emit(item.data(NAME, Qt.UserRole))
+        )
         self.setContextMenuPolicy(Qt.CustomContextMenu)
         self.customContextMenuRequested.connect(self._menu)
+
+    def event(self, event) -> bool:
+        """The Menu key opens the menu of the channel chosen. Qt says where that is
+        with the headings' height in it, which is the channel below."""
+        if event.type() == QEvent.ContextMenu and event.reason() == QContextMenuEvent.Keyboard:
+            if (item := self.currentItem()) is not None:
+                self.customContextMenuRequested.emit(self.visualItemRect(item).center())
+                return True
+        return super().event(event)
 
     def _menu(self, at) -> None:
         """Colour..., and back to the instrument's own, for the channel right-clicked;
@@ -512,6 +551,20 @@ class ScopeView(QWidget):
         self.digital = pg.PlotWidget()
         self.digital.showGrid(x=True, y=False, alpha=0.3)
         self.digital.setLabel("bottom", "time", units="s")
+        for plot, name in ((self.analog, "Analog plot"), (self.digital, "Logic plot")):
+            plot.setObjectName("plot")
+            plot.setAccessibleName(name)
+            plot.setAccessibleDescription(PLOT_KEYS)
+            # pyqtgraph lays a plot out over its border, and hangs the time under
+            # its axis: without room for both, "time" lost its lower edge.
+            plot.getPlotItem().layout.setContentsMargins(*PLOT_MARGINS)
+            # The focus shown, since the keys move the cursors only while it is
+            # there. The border is there without it too, so that the plot stays put.
+            plot.setStyleSheet(
+                "#plot { border: 2px solid transparent; }"
+                "#plot:focus { border: 2px solid palette(highlight); }"
+            )
+            plot.installEventFilter(self)
         dashed = pg.mkPen("#888888", width=1, style=Qt.DashLine)
         #: The trigger's level, across the analog plot, and its moment, down both.
         self.level_line = pg.InfiniteLine(angle=0, movable=False, pen=dashed)
@@ -583,6 +636,7 @@ class ScopeView(QWidget):
         self.channel_list.decode_removed.connect(self._on_decode_removed)
 
         self.time = QComboBox()
+        self.time.setAccessibleName("Time")
         self.time.addItems(TIME_CHOICES)
         self.time.setToolTip(TIME_TIP)
         for index, tip in enumerate(TIME_ITEM_TIPS):
@@ -590,12 +644,14 @@ class ScopeView(QWidget):
         self.time.currentTextChanged.connect(self._show_time)
         # Its arrows go 1, 2, 5, 10: a fixed step is wrong at every size but one.
         self.window_s = SequenceSpin()
+        self.window_s.setAccessibleName("Time kept in view")
         self.window_s.setDecimals(3)
         self.window_s.setRange(0.001, 3600)
         self.window_s.setValue(0.1)
         self.window_s.setSuffix(" s")
         self.window_s.setToolTip(WINDOW_TIP)
         self.y_mode = QComboBox()
+        self.y_mode.setAccessibleName("Y")
         self.y_mode.addItems(Y_CHOICES)
         self.y_mode.setToolTip(Y_TIP)
         for index, tip in enumerate(Y_ITEM_TIPS):
@@ -616,6 +672,7 @@ class ScopeView(QWidget):
         self.state = QLabel()
         bar.addWidget(self.state)
         self.cursors = QComboBox()
+        self.cursors.setAccessibleName("Cursors")
         self.cursors.addItems(CURSOR_CHOICES)
         self.cursors.setToolTip(CURSORS_TIP)
         #: Where the cursors are and how far apart: on a line of its own under
@@ -625,6 +682,8 @@ class ScopeView(QWidget):
         #: Each cursor's time on the axis, and its line on each plot. A line
         #: has its number at its top on the analog plot.
         self._cursor_at = [0.0, 0.0]
+        #: The one that the keys move: the last picked, or dragged.
+        self._picked_cursor = 0
         self._cursor_lines = [
             [
                 pg.InfiniteLine(
@@ -642,6 +701,7 @@ class ScopeView(QWidget):
         for number, lines in enumerate(self._cursor_lines):
             for line in lines:
                 line.sigPositionChanged.connect(lambda moved, n=number: self._on_cursor(n, moved))
+                line.sigDragged.connect(lambda _line, n=number: self.pick_cursor(n))
         # Pressing it writes CSV, which is what it is mostly for; its arrow
         # has the other thing a plot can be saved as.
         self.export_button = icons.beside(QToolButton(), icons.EXPORT)
@@ -1345,6 +1405,72 @@ class ScopeView(QWidget):
         for number, lines in enumerate(self._cursor_lines):
             for line in lines:
                 line.setVisible(number < self.cursor_count())
+        self.pick_cursor(self.picked_cursor)
+
+    @property
+    def picked_cursor(self) -> int:
+        """The cursor that the keys move: 0 is the first of them."""
+        return min(self._picked_cursor, max(self.cursor_count() - 1, 0))
+
+    def pick_cursor(self, number: int) -> None:
+        """Have the keys move this cursor. With two, it is drawn the thicker."""
+        self._picked_cursor = number
+        for which, lines in enumerate(self._cursor_lines):
+            thick = self.cursor_count() == 2 and which == number
+            for line in lines:
+                width = CURSOR_PICKED if thick else CURSOR_WIDTH
+                line.setPen(pg.mkPen(CURSOR_COLOURS[which], width=width))
+
+    def eventFilter(self, watched, event) -> bool:
+        if event.type() == QEvent.KeyPress and watched in (self.analog, self.digital):
+            if self._cursor_key(event):
+                return True
+        return super().eventFilter(watched, event)
+
+    def _cursor_key(self, event) -> bool:
+        """Pick or move a cursor. False for a key that is not about them."""
+        key, held = event.key(), event.modifiers() & ~Qt.KeypadModifier
+        if key in (Qt.Key_1, Qt.Key_2) and not held:
+            number = 0 if key == Qt.Key_1 else 1
+            if number < self.cursor_count():
+                self.pick_cursor(number)
+            return number < self.cursor_count()
+        if key not in (Qt.Key_Left, Qt.Key_Right) or not self.cursor_count():
+            return False
+        ahead, number = key == Qt.Key_Right, self.picked_cursor
+        at = self._cursor_at[number]
+        if held & Qt.ControlModifier:
+            to = self._next_sample(at, ahead)
+            if to is None:
+                return True  # nothing further that way
+        else:
+            (low, high), _y = self.analog.getViewBox().viewRange()
+            step = (CURSOR_BIG_STEP if held & Qt.ShiftModifier else CURSOR_STEP) * (high - low)
+            # Not past the edge, where it could not be seen.
+            to = min(max(at + (step if ahead else -step), low), high)
+        self.set_cursor(number, to)
+        return True
+
+    def _next_sample(self, seconds: float, ahead: bool) -> float | None:
+        """The nearest sample that way from this time on the axis, of any channel
+        shown. None when there is none."""
+        found = []
+        for key, _name in self.shown_channels():
+            unit, channel = self._owners[key]
+            record = unit.capture.records.get(channel)
+            if record is None or not record.count:
+                continue
+            origin = self.origin_of(unit.name)
+            at = (seconds + origin) * record.rate
+            if ahead:
+                number = max(math.floor(at + ON_A_SAMPLE) + 1, record.first)
+            else:
+                number = min(math.ceil(at - ON_A_SAMPLE) - 1, record.total - 1)
+            if record.first <= number < record.total:
+                found.append(number / record.rate - origin)
+        if not found:
+            return None
+        return min(found) if ahead else max(found)
 
     def bring_cursors(self, every: bool = False) -> None:
         """Put the cursors that are out of sight -- or every one -- back in view:

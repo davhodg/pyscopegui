@@ -156,7 +156,6 @@ class _Typed(QPlainTextEdit):
         self._pos = 0
         self._draft = ""
         self.setWordWrapMode(QTextOption.NoWrap)
-        self.setTabChangesFocus(False)
         self.textChanged.connect(self._fit)
         self._fit()
 
@@ -170,6 +169,9 @@ class _Typed(QPlainTextEdit):
 
     def _fit(self) -> None:
         lines = min(max(self.document().blockCount(), 1), TALLEST)
+        # Tab indents what is typed, and moves on where there is nothing to
+        # indent: without that the keyboard could come in here and never leave.
+        self.setTabChangesFocus(self.document().isEmpty())
         margins = self.contentsMargins()
         frame = 2 * int(self.document().documentMargin()) + margins.top() + margins.bottom()
         self.setFixedHeight(self.fontMetrics().lineSpacing() * lines + frame)
@@ -195,8 +197,11 @@ class _Typed(QPlainTextEdit):
             else:
                 self.entered.emit()
             return
-        if event.key() == Qt.Key_Tab:
+        if event.key() == Qt.Key_Tab and not self.document().isEmpty():
             self.insertPlainText(INDENT)
+            return
+        if event.key() == Qt.Key_Backtab:
+            self.parentWidget().focusPreviousChild()
             return
         cursor = self.textCursor()
         # Within what is typed, Up and Down move between its lines; only from

@@ -20,7 +20,6 @@ from PySide6.QtCore import QObject, Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QAbstractItemView,
-    QDialog,
     QDialogButtonBox,
     QHBoxLayout,
     QInputDialog,
@@ -36,6 +35,7 @@ from PySide6.QtWidgets import (
 from pyscopegui.core import workspaces
 from pyscopegui.core.context import Context
 from pyscopegui.ui import icons, messages
+from pyscopegui.ui.dialog import Dialog
 
 NEW_TIP = (
     "Start a workspace with nothing in it: the panes as they first open, and\n"
@@ -159,7 +159,7 @@ class WorkspaceMenu(QObject):
         self._build()
 
 
-class ManageWorkspaces(QDialog):
+class ManageWorkspaces(Dialog):
     """Rename and delete. Switching is in the menu, where it is one click."""
 
     def __init__(self, parent: QMainWindow | None, current: str) -> None:

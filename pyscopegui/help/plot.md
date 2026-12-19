@@ -149,6 +149,14 @@ plot to set it as you like after that; a list dragged shut is left shut.
 - With several instruments open, each channel is read at the same place on the plot's time
   axis, which is measured from each instrument's own trigger.
 
+They move from the keyboard too. **Tab** to either plot, which has a coloured border while it has
+the keys, and:
+
+- **1** or **2** picks the cursor to move. With two, the one picked is drawn the thicker;
+  dragging one picks it as well.
+- **Left** and **Right** move it a hundredth of the time in view, and with **Shift** a tenth.
+- **Ctrl+Left** and **Ctrl+Right** move it to the previous or next sample of any channel shown.
+
 Cursors are most use on a plot that is holding still: stopped, or drawn around a trigger.
 How many there are is remembered; where they are is not. **Export PNG** saves them and
 their readings, since the picture is of the plot and its channel list together.

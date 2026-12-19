@@ -290,6 +290,7 @@ class MainWindow(QMainWindow):
 
         # --- log pane first: everything else reports into it -----------------
         self.log = QPlainTextEdit()
+        self.log.setAccessibleName("Event Log")
         self.log.setReadOnly(True)
         # Everything is kept, however long the session: the line that matters
         # is often the first of a thousand. Clear, on the right-click, empties it.
@@ -2094,8 +2095,8 @@ class MainWindow(QMainWindow):
         if files:
             self.events.information(
                 f"What was on the plot when {APP_NAME} was last closed is open again, "
-                f"as {'a capture' if len(files) == 1 else 'captures'}: Remove instrument "
-                "takes one away. Tools > Settings > Last capture says what is kept."
+                f"as {'a capture' if len(files) == 1 else 'captures'}: the cross on a "
+                "tab takes one away. Tools > Settings > Last capture says what is kept."
             )
         for said in cut:
             self.events.information(said)

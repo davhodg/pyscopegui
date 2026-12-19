@@ -173,11 +173,14 @@ class DataView(QWidget):
         super().__init__()
         self.scope = scope
         self.instrument = QComboBox()
+        self.instrument.setAccessibleName("Instrument")
         self.instrument.setToolTip("Whose samples: an instrument's channels share their moments.")
         self.instrument.activated.connect(lambda _i: self.refresh())
         self.over = QLabel()
         self.samples = Samples(self)
         self.table = QTableView()
+        self.table.setAccessibleName("Samples")
+        self.table.setTabKeyNavigation(False)  # Tab leaves it; the arrows move in it
         self.table.setModel(self.samples)
         self.table.setToolTip(DATA_TIP)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)

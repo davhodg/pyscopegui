@@ -14,7 +14,8 @@ was typed, and a mistake is shown as Python shows it.
 The box typed into takes several lines too. **Shift+Enter** starts another, indented as the
 one before and further after a colon, and several lines pasted at once arrive as they are.
 **Enter** then runs them all together, each value shown as the prompt shows it, and **Tab**
-indents. Within several lines Up and Down move between them, and go back through what was
+indents, or, with nothing typed, goes on to the next control; **Shift+Tab** goes back to the
+one before. Within several lines Up and Down move between them, and go back through what was
 typed only from the first line or the last. What is printed is shown as it is printed, so a
 script that captures ten times says so one capture at a time.
 

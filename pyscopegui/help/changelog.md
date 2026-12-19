@@ -22,6 +22,9 @@ since the last version, and comes out in the next one.
   200 MB is cut to its newest part, never less than the plot shows, and the Event Log says so;
   *Tools > Settings > Last capture* can have it ask first, keep only one under 200 MB, or keep
   nothing.
+- **Cursors from the keyboard**: with a plot focused, **1** or **2** picks a cursor, and **Left**
+  and **Right** move it, further with **Shift** and a sample at a time with **Ctrl**.
+- An accessibility page, `ACCESSIBILITY.md`, and a form for reporting a barrier.
 
 ### Changed
 
@@ -31,6 +34,11 @@ since the last version, and comes out in the next one.
 
 ### Fixed
 
+- Accessibility: every control has a name that a screen reader can say, each channel's settings
+  with the channel's. Tab leaves the Data and Decoded tables and the Python Console, where the
+  keyboard could not get out before, and a dialog starts on its first field, with its buttons
+  last. Pin and Detach are reached with Tab, **Delete** takes out the instrument whose tab is
+  chosen, and **Enter** on a channel in the plot's list brings up its settings.
 - A Tektronix set up from here waits for its trigger as soon as a run is started. It
   was first asked how it is set, which over a serial port took long enough to miss what
   **Single** was pressed for; it is now asked while it waits.

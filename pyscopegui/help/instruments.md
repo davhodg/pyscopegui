@@ -15,7 +15,7 @@ triggering: the four run buttons a scope has, and the trigger.
 | Choose which one the pane and the trigger are about | Click its tab |
 | Connect to it | **Open**, under the tabs in the pane |
 | Let it go, so that another program can have it | **Close**, which is what the same button reads while it is open |
-| Take it out of the pane | The cross on its tab, which closes it first |
+| Take it out of the pane | The cross on its tab, or **Delete** with the tabs focused, which closes it first |
 
 **Open** is under the instruments' tabs, and what says how the instrument
 is reached -- an address, a port -- is under **Connection**, first in the pane, for an

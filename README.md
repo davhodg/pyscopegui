@@ -136,6 +136,8 @@ Only LGPL Qt modules are used (QtCore, QtGui, QtWidgets, QtSvg). pyscopegui depe
 
 See [CONTRIBUTING.md](CONTRIBUTING.md): setting up, running the tests, and building the Windows installer. Everyone taking part is asked to follow the [code of conduct](CODE_OF_CONDUCT.md), and security problems go through [SECURITY.md](SECURITY.md).
 
+What is aimed for with a keyboard, a screen reader, large text and high contrast, what is not there yet, and how to report a barrier, is in [ACCESSIBILITY.md](ACCESSIBILITY.md).
+
 ## Safety notice
 
 pyscopegui shows what instruments connected to real equipment measure. A scope's ground clip is connected to the computer's ground unless the scope or its USB connection is isolated, and clipping it to a point that is not at ground can damage the equipment, the scope and the computer. Know what you are connecting to before you connect.

@@ -19,7 +19,6 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
     QComboBox,
-    QDialog,
     QDialogButtonBox,
     QDoubleSpinBox,
     QFormLayout,
@@ -44,13 +43,14 @@ from pyscopegui.core.capture_file import (
 )
 from pyscopegui.ui import icons
 from pyscopegui.ui.column_widths import ColumnWidths
+from pyscopegui.ui.dialog import Dialog
 
 ROLES = {TIME: "Time", ANALOG_ROLE: "Analog", LOGIC: "Logic"}
 #: The columns of the table of columns.
 USE, NAME, ROLE, UNIT = 0, 1, 2, 3
 
 
-class ImportDialog(QDialog):
+class ImportDialog(Dialog):
     def __init__(self, path: Path, parent=None) -> None:
         super().__init__(parent)
         self.path = path
@@ -79,9 +79,13 @@ class ImportDialog(QDialog):
         form.addRow("Sample rate:", self.rate)
 
         self.preview = QTableWidget()
+        self.preview.setAccessibleName("The first rows")
+        self.preview.setTabKeyNavigation(False)  # Tab leaves it; the arrows move in it
         self.preview.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.preview.setToolTip("The first rows, as they would be read.")
         self.columns = QTableWidget(0, 4)
+        self.columns.setAccessibleName("The columns")
+        self.columns.setTabKeyNavigation(False)  # Tab leaves it; the arrows move in it
         self.columns.setHorizontalHeaderLabels(["Use", "Name", "Is", "Unit"])
         self.columns.horizontalHeader().setStretchLastSection(True)
         self.columns.setToolTip(
@@ -154,12 +158,19 @@ class ImportDialog(QDialog):
             self.columns.setItem(row, USE, use)
             self.columns.setItem(row, NAME, QTableWidgetItem(column.name))
             role = QComboBox()
+            role.setAccessibleName(f"What column {row + 1} is")
             for value, label in ROLES.items():
                 role.addItem(label, value)
             role.setCurrentIndex(role.findData(column.role))
             role.currentIndexChanged.connect(lambda _i: self._check())
             self.columns.setCellWidget(row, ROLE, role)
             self.columns.setItem(row, UNIT, QTableWidgetItem(column.unit))
+        # Made after the dialog's buttons, and met by Tab before them.
+        before = self.columns
+        for row in range(self.columns.rowCount()):
+            role = self.columns.cellWidget(row, ROLE)
+            self.setTabOrder(before, role)
+            before = role
         self.columns.blockSignals(False)
         self._check()
 

@@ -7,7 +7,6 @@ from __future__ import annotations
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
-    QDialog,
     QDialogButtonBox,
     QDoubleSpinBox,
     QFormLayout,
@@ -29,6 +28,7 @@ from pyscopegui.core.decoding import (
 )
 from pyscopegui.core.sharing import GROUP, is_group
 from pyscopegui.ui import icons
+from pyscopegui.ui.dialog import Dialog
 
 AUTOMATIC = "Found from the signal"
 SOURCE_TIP = (
@@ -77,7 +77,7 @@ def source_for(channel: str, name: str, analog: bool) -> str:
     return CAN_H if "CAN_H" in said or "CANH" in said else DIFFERENTIAL
 
 
-class CanDialog(QDialog):
+class CanDialog(Dialog):
     def __init__(
         self, channel: str, name: str, analog: bool, setup: CanSetup | None = None, parent=None
     ) -> None:

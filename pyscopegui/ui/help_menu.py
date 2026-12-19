@@ -19,7 +19,6 @@ from typing import NamedTuple
 from PySide6.QtCore import QObject, Qt, QUrl
 from PySide6.QtGui import QDesktopServices, QImage, QTextDocument
 from PySide6.QtWidgets import (
-    QDialog,
     QDialogButtonBox,
     QLabel,
     QMainWindow,
@@ -50,6 +49,7 @@ from pyscopegui.help import manual_text
 from pyscopegui.ui import diagnostics as diagnostics_report
 from pyscopegui.ui import fonts, icons, messages, theme
 from pyscopegui.ui.diagnostics import DiagnosticsDialog
+from pyscopegui.ui.dialog import Dialog
 
 
 class LicenceFile(NamedTuple):
@@ -179,7 +179,7 @@ class _ManualView(QTextBrowser):
         return super().loadResource(kind, url)
 
 
-class ManualDialog(QDialog):
+class ManualDialog(Dialog):
     """The shipped manual, rendered, a page at a time.
 
     Qt reads Markdown itself, so these are the same files the repository serves
@@ -215,6 +215,7 @@ class ManualDialog(QDialog):
         self._page = page
 
         self.view = _ManualView(self)
+        self.view.setAccessibleName("Manual")
         self.view.setOpenLinks(False)  # every link is ours to resolve first
         self.view.anchorClicked.connect(self._follow)
 
@@ -274,7 +275,7 @@ class ManualDialog(QDialog):
             QDesktopServices.openUrl(url)
 
 
-class LicenceDialog(QDialog):
+class LicenceDialog(Dialog):
     def __init__(self, parent: QMainWindow) -> None:
         super().__init__(parent)
         self.setWindowTitle(f"{APP_NAME} licences")
@@ -282,6 +283,7 @@ class LicenceDialog(QDialog):
         tabs = QTabWidget()
         for entry in LICENCE_FILES:
             view = QPlainTextEdit(licence_text(entry))
+            view.setAccessibleName(entry.title)
             view.setReadOnly(True)
             view.setFont(fonts.mono())
             view.setLineWrapMode(QPlainTextEdit.NoWrap)
@@ -294,7 +296,7 @@ class LicenceDialog(QDialog):
         layout.addWidget(buttons)
 
 
-class AboutDialog(QDialog):
+class AboutDialog(Dialog):
     """Version and environment, selectable so it can be pasted into a report."""
 
     def __init__(self, parent: QMainWindow) -> None:
@@ -307,6 +309,7 @@ class AboutDialog(QDialog):
         )
         heading.setTextFormat(Qt.RichText)
         details = QPlainTextEdit(environment_report())
+        details.setAccessibleName("Version and environment")
         details.setReadOnly(True)
         details.setFont(fonts.mono())
         # One report line to one line on screen: wrapped, a path ran on under

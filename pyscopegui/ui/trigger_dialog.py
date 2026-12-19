@@ -17,7 +17,6 @@ from dataclasses import replace
 
 from PySide6.QtWidgets import (
     QComboBox,
-    QDialog,
     QDialogButtonBox,
     QDoubleSpinBox,
     QFormLayout,
@@ -60,6 +59,7 @@ from pyscopegui.core.triggers import (
     parse_id,
 )
 from pyscopegui.ui import icons
+from pyscopegui.ui.dialog import Dialog
 
 #: A time as it is said, to seconds.
 #: Said of what an instrument that triggers itself cannot do itself.
@@ -113,7 +113,7 @@ DELAY_TIP = (
 )
 
 
-class TriggerDialog(QDialog):
+class TriggerDialog(Dialog):
     def __init__(
         self,
         condition: Condition,
@@ -181,6 +181,7 @@ class TriggerDialog(QDialog):
             wanted = dict(condition.pattern)
             for row, (key, name) in enumerate(channels):
                 level = QComboBox()
+                level.setAccessibleName(f"{name} at")
                 for value, said in ((EITHER_LEVEL, "either"), (WANTS_LOW, "0"), (WANTS_HIGH, "1")):
                     level.addItem(said, value)
                 level.setCurrentIndex(

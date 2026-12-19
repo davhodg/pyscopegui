@@ -7,7 +7,6 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import (
     QComboBox,
-    QDialog,
     QDialogButtonBox,
     QDoubleSpinBox,
     QFormLayout,
@@ -20,6 +19,7 @@ from PySide6.QtWidgets import (
 
 from pyscopegui.core.maths import ONE, TWO, Maths
 from pyscopegui.ui import icons
+from pyscopegui.ui.dialog import Dialog
 from pyscopegui.ui.trigger_dialog import parse_time, time_text
 
 #: What each operation is called in the list, the two-channel ones first.
@@ -43,13 +43,15 @@ EXPLAINED = (
 )
 
 
-class MathsDialog(QDialog):
+class MathsDialog(Dialog):
     def __init__(self, channels: list[tuple[str, str]], first: str, parent=None) -> None:
         """``channels`` are (key, what it is called), of one instrument; ``first``
         is the one the dialog starts with."""
         super().__init__(parent)
         self.setWindowTitle("Maths channel")
         self.a, self.b = QComboBox(), QComboBox()
+        self.a.setAccessibleName("First channel")
+        self.b.setAccessibleName("Second channel")
         for box in (self.a, self.b):
             for key, name in channels:
                 box.addItem(name, key)
@@ -58,6 +60,7 @@ class MathsDialog(QDialog):
         others = [i for i in range(self.b.count()) if self.b.itemData(i) != first]
         self.b.setCurrentIndex(others[0] if others else 0)
         self.op = QComboBox()
+        self.op.setAccessibleName("What is done")
         for op in TWO:
             self.op.addItem(NAMES[op], op)
         self.op.insertSeparator(self.op.count())

@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QSpinBox,
     QVBoxLayout,
+    QWidget,
 )
 
 from pyscopegui.core.decoding import (
@@ -36,6 +37,7 @@ from pyscopegui.core.decoding import (
 from pyscopegui.core.parallel_decode import BOTH, FALLING, RISING, SELECT
 from pyscopegui.core.uart_decode import BAUDS, EVEN, NONE, ODD
 from pyscopegui.ui import icons
+from pyscopegui.ui.dialog import Dialog
 
 #: For a line that is not there: SPI's chip select, one of its data lines.
 NO_LINE = "None"
@@ -57,7 +59,7 @@ NAMES = {
 }
 
 
-class BusDialog(QDialog):
+class BusDialog(Dialog):
     """The lines of a bus, picked from an instrument's channels, and a threshold."""
 
     title = ""
@@ -124,7 +126,10 @@ class BusDialog(QDialog):
         return self.lines[role].currentData() or ""
 
     def add_threshold(self) -> None:
+        # Made before the fields above it, and met by Tab after them.
+        above = self.form.itemAt(self.form.count() - 1).widget()
         self.form.addRow("Threshold:", self.threshold)
+        QWidget.setTabOrder(above, self.threshold)
         self._show_threshold()
 
     def _show_threshold(self, *_args) -> None:

@@ -266,6 +266,7 @@ class DecodedView(QWidget):
         self.over.setWordWrap(True)
         #: The buses, a tick to have each decoded, and what each has read.
         self.buses = QListWidget()
+        self.buses.setAccessibleName("Buses")
         self.buses.setToolTip(BUSES_TIP)
         self.buses.itemChanged.connect(self._on_ticked)
         self.buses.currentRowChanged.connect(lambda _row: self._show_usable())
@@ -281,6 +282,8 @@ class DecodedView(QWidget):
         self.remove.clicked.connect(self._remove)
         self.items = Items(self)
         self.table = QTableView()
+        self.table.setAccessibleName("What was decoded")
+        self.table.setTabKeyNavigation(False)  # Tab leaves it; the arrows move in it
         self.table.setModel(self.items)
         self.table.setToolTip(DECODED_TIP)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
@@ -290,6 +293,8 @@ class DecodedView(QWidget):
         rows.hide()
         self.table.horizontalHeader().setResizeContentsPrecision(0)
         self.table.clicked.connect(lambda index: self.go_to(index.row()))
+        # Enter on a row, for somebody who is not clicking it.
+        self.table.activated.connect(lambda index: self.go_to(index.row()))
         copy = QAction("Copy", self.table)
         copy.setShortcut(QKeySequence.Copy)
         copy.setShortcutContext(Qt.WidgetWithChildrenShortcut)

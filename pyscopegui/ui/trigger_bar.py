@@ -135,23 +135,28 @@ class TriggerBar(QToolBar):
 
         self.label = QLabel(" Trigger: ")
         self.source = QComboBox()
+        self.source.setAccessibleName("Trigger channel")
         self.source.setToolTip(SOURCE_TIP)
         self.source.addItem(NONE, None)
         self.kind = QComboBox()
+        self.kind.setAccessibleName("Trigger kind")
         for kind, said in KINDS.items():
             self.kind.addItem(said, kind)
         self.kind.setToolTip(KIND_TIP)
         self.edge = QComboBox()
+        self.edge.setAccessibleName("Trigger edge")
         for edge, said in EDGES.items():
             self.edge.addItem(said, edge)
         self.edge.setToolTip(EDGE_TIP)
         self.details = QToolButton()
         self.details.setText("\u22ef")
+        self.details.setAccessibleName("Trigger details")  # shown as three dots
         self.details.setToolTip(DETAILS_TIP)
         self.details.setAutoRaise(True)
         #: What the details come to, in a few words.
         self.said = QLabel()
         self.level = QDoubleSpinBox()
+        self.level.setAccessibleName("Trigger level")
         self.level.setDecimals(3)
         self.level.setRange(-100.0, 100.0)
         self.level.setSingleStep(0.05)
@@ -160,6 +165,7 @@ class TriggerBar(QToolBar):
         # Once the number is finished, not at every digit typed on the way.
         self.level.setKeyboardTracking(False)
         self.position = QSpinBox()
+        self.position.setAccessibleName("Trigger position")
         self.position.setRange(0, 100)
         self.position.setSingleStep(10)
         self.position.setSuffix(" %")
@@ -169,6 +175,7 @@ class TriggerBar(QToolBar):
         # back is not a change.
         self.position.setValue(round(self._number("trigger.position", 50.0)))
         self.lead = QComboBox()
+        self.lead.setAccessibleName("Lead")
         self.lead.addItem(EACH, None)
         self.lead.setToolTip(LEAD_TIP)
         self.lead.activated.connect(self._on_lead)

@@ -74,6 +74,7 @@ class MeasurementsView(QWidget):
         self.scope = scope
         self.over = QLabel()
         self.table = QTreeWidget()
+        self.table.setAccessibleName("Measurements")
         self.table.setHeaderLabels(list(HEADINGS))
         self.table.setRootIsDecorated(False)
         self.table.setUniformRowHeights(True)

@@ -12,6 +12,9 @@
 - [ ] A line in `pyscopegui/help/changelog.md` under *Unreleased*, if a user would notice it
 - [ ] The help page is updated, if the behaviour it describes changed
 - [ ] Anything that drives an output -- a signal generator -- does so only when it is chosen
+- [ ] A change to what is on screen keeps to [ACCESSIBILITY.md](../ACCESSIBILITY.md): no font
+      or pixel size written into a pane, colour never the only signal, every new control
+      reachable by keyboard and named; tried with large text and with the keyboard alone
 - [ ] Any new dependency is explained here and is not GPL-only
 - [ ] No maker's library or other proprietary material is included
 
