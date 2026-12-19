@@ -118,6 +118,10 @@ model side by side, say, whose CH1s would otherwise both be yellow. The colour i
 every plot and is kept in the [workspace](files.md); *Its own colour*, on the same menu, goes
 back to the scope's.
 
+*Tools > Settings > Shapes on the traces* puts a shape on each analog trace, and beside its
+name in the list, to tell them apart by more than their colour. A logic channel has its name
+beside its lane. It is off to start with, and is kept for you on this computer.
+
 The cursors are orange and violet, which none of the scopes uses for a channel.
 
 **Settings** is how the channel is set up, in a line -- *1 V/div, 10x, DC* -- for every
@@ -277,7 +281,17 @@ computer, so what is drawn does not carry the jitter of the USB or the network.
   as much of a stream as is held.
 - **Manual** stays where you put it. Dragging or zooming a plot chooses it for you.
 
-Wheel to zoom, drag to move, and right-click a plot for the rest.
+Wheel to zoom, drag to move, and right-click a plot for the rest. From the keyboard, with
+either plot focused:
+
+| Keys | What they do |
+|------|--------------|
+| **+** and **-** | Zoom time in and out, about the middle |
+| **Alt+Left**, **Alt+Right** | Move along it, a tenth of what is in view |
+| **Up**, **Down** | Move the voltage axis, Y1; with **Shift**, Y2 |
+| **Ctrl+Up**, **Ctrl+Down** | Zoom the voltage axis in and out; with **Shift**, Y2 |
+
+The last two are for the analog plot. They choose **Manual**, as the mouse does.
 
 ## With a trigger
 

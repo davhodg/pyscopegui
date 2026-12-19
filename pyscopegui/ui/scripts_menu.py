@@ -22,7 +22,7 @@ from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QFileDialog, QMenu, QWidget
 
-from pyscopegui.ui import icons, messages
+from pyscopegui.ui import explain, icons, messages
 from pyscopegui.ui.console_view import SCRIPT_FOLDER
 
 if TYPE_CHECKING:
@@ -67,7 +67,7 @@ class ScriptsMenu(QObject):
         self.window = window
         self.ctx = ctx
         self.recent_menu = QMenu("Recent scripts")
-        self.recent_menu.setToolTipsVisible(True)
+        explain.in_menu(self.recent_menu)
         self.recent_menu.aboutToShow.connect(self._build_recent)
 
     def install(self, file_menu: QMenu, before=None) -> None:

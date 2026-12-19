@@ -76,7 +76,7 @@ from pyscopegui.core.measure import Measured, measure_held
 from pyscopegui.core.ranges import OVER
 from pyscopegui.core.session import Session, Unit
 from pyscopegui.core.triggers import PROTOCOL, RUNT, WINDOW
-from pyscopegui.ui import event_colours, fonts, icons, shades
+from pyscopegui.ui import event_colours, explain, fonts, icons, plot_marks, shades
 from pyscopegui.ui.can_dialog import CanDialog
 from pyscopegui.ui.column_widths import ColumnWidths
 from pyscopegui.ui.decode_dialog import I2cDialog, ParallelDialog, SpiDialog, UartDialog
@@ -226,8 +226,13 @@ CURSORS_TIP = (
 )
 PLOT_KEYS = (
     "With cursors on: 1 or 2 picks one; Left and Right move it a hundredth of the "
-    "time in view, Shift with them a tenth, Ctrl with them to the previous or next sample."
+    "time in view, Shift with them a tenth, Ctrl with them to the previous or next sample. "
+    "Plus and Minus zoom time; Alt with Left and Right moves along it. On the analog plot, "
+    "Up and Down move the voltage axis and Ctrl with them zooms it; with Shift, Y2's."
 )
+#: How much of the time or the volts in view is left by one press that zooms in,
+#: and how far one that moves the view goes, as a share of it.
+ZOOM_STEP, PAN_STEP = 0.8, 1 / 10
 #: Room round a plot, in pixels: left, top, right, bottom. See ScopeView.
 PLOT_MARGINS = (3, 3, 3, 8)
 #: How far Left and Right move a cursor, as shares of the time in view.
@@ -340,6 +345,7 @@ class ChannelList(QTreeWidget):
             return
         key = item.data(NAME, Qt.UserRole)
         menu = QMenu(self)
+        explain.in_menu(menu)
         icons.beside(menu.addAction("Rename...", lambda: self.rename_asked.emit(key)), icons.RENAME)
         if key in self.axes:
             other = Y1 if self.axes[key] == Y2 else Y2
@@ -382,6 +388,7 @@ class ChannelList(QTreeWidget):
         """A maths channel, made from an instrument's channels: one entry for
         each instrument that has one to make it from."""
         menu = QMenu(self)
+        explain.in_menu(menu)
         if not self.makers:
             menu.addAction("Maths channel: needs an analog channel").setEnabled(False)
         elif len(self.makers) == 1:
@@ -436,6 +443,12 @@ class ChannelList(QTreeWidget):
                 item.setTextAlignment(column, Qt.AlignRight | Qt.AlignVCenter)
             self.addTopLevelItem(item)
             self._items[key] = item
+        self.blockSignals(False)
+
+    def put_shape(self, key: str, shape: int, colour: str) -> None:
+        """The shape that is on a channel's trace, beside its name."""
+        self.blockSignals(True)
+        self._items[key].setIcon(NAME, plot_marks.icon(shape, colour))
         self.blockSignals(False)
 
     def mark_ranges(self, marks: dict[str, tuple[str, str]]) -> None:
@@ -532,6 +545,8 @@ class ScopeView(QWidget):
         self._curves: dict[str, pg.PlotDataItem] = {}
         #: Channel id -> whose it is, and its key there.
         self._owners: dict[str, tuple[Unit, str]] = {}
+        #: The shapes on each analog trace, when they are asked for.
+        self._marks: dict[str, plot_marks.Marks] = {}
         self._names: dict[str, str] = {}
         self._colours: dict[str, str] = {}
         #: Digital channel key -> the bottom of its lane.
@@ -712,7 +727,7 @@ class ScopeView(QWidget):
         self.export_button.setPopupMode(QToolButton.MenuButtonPopup)
         self.export_button.clicked.connect(self.ask_export)
         self.export_menu = QMenu(self.export_button)
-        self.export_menu.setToolTipsVisible(True)
+        explain.in_menu(self.export_menu)
         menu = self.export_menu
         icons.beside(menu.addAction("Export CSV...", self.ask_export), icons.EXPORT).setToolTip(
             EXPORT_TIP
@@ -840,11 +855,17 @@ class ScopeView(QWidget):
 
     def _rebuild(self) -> None:
         """Make a curve for every channel there is now, and lanes for the digital ones."""
+        # Off their curves first: a curve let go of with its shapes still on it
+        # takes them with it while they are still held here, which is a crash.
+        for marks in self._marks.values():
+            marks.take_off()
         for plot in (self.analog, self.digital):
             plot.clear()
         for box in self._y_boxes[1:]:
             box.clear()
         self._curves, self._owners = {}, {}
+        self._marks = {}
+        shapes = plot_marks.chosen()
         self._curve_axis, self._line_axis = {}, {}
         entries = self.session.entries()
         chosen = self._chosen_colours()
@@ -875,6 +896,8 @@ class ScopeView(QWidget):
             if record.channel.kind == ANALOG:
                 curve = self.analog.plot(pen=pen)
                 self._curve_axis[key] = Y1  # put on its own axis by _place_axes
+                if shapes:
+                    self._marks[key] = plot_marks.Marks(curve, len(self._marks))
             else:
                 # Held until the next sample, which is what a logic level does.
                 curve = self.digital.plot(pen=pen, stepMode="left")
@@ -890,6 +913,8 @@ class ScopeView(QWidget):
         }
         self.channel_list.makers = self._maths_makers()
         self.channel_list.fill(self._names, written, self._hidden, details, set(chosen))
+        for key, marks in self._marks.items():
+            self.channel_list.put_shape(key, marks.index, written[key])
         self.channel_list.mark_ranges(self.session.range_marks)
         # Cleared with everything else, so put back: left out of the fitting
         # of the axes, or the voltage axis would always stretch to the level.
@@ -1440,9 +1465,44 @@ class ScopeView(QWidget):
 
     def eventFilter(self, watched, event) -> bool:
         if event.type() == QEvent.KeyPress and watched in (self.analog, self.digital):
-            if self._cursor_key(event):
+            if self._view_key(event, watched is self.analog) or self._cursor_key(event):
                 return True
         return super().eventFilter(watched, event)
+
+    def _view_key(self, event, analog: bool) -> bool:
+        """Zoom or move the plot, as the wheel and dragging do. False for a key
+        that is not about that."""
+        key, held = event.key(), event.modifiers() & ~Qt.KeypadModifier
+        shift, ctrl = bool(held & Qt.ShiftModifier), bool(held & Qt.ControlModifier)
+        if key in (Qt.Key_Plus, Qt.Key_Equal, Qt.Key_Minus, Qt.Key_Underscore) and not (
+            held & ~Qt.ShiftModifier  # which a plus needs on many keyboards
+        ):
+            closer = key in (Qt.Key_Plus, Qt.Key_Equal)
+            self._see(pg.ViewBox.XAxis, Y1, zoom=ZOOM_STEP if closer else 1 / ZOOM_STEP)
+        elif key in (Qt.Key_Left, Qt.Key_Right) and held == Qt.AltModifier:
+            self._see(pg.ViewBox.XAxis, Y1, move=PAN_STEP if key == Qt.Key_Right else -PAN_STEP)
+        elif key in (Qt.Key_Up, Qt.Key_Down) and analog and not held & Qt.AltModifier:
+            up, axis = key == Qt.Key_Up, Y2 if shift else Y1
+            if ctrl:
+                self._see(pg.ViewBox.YAxis, axis, zoom=ZOOM_STEP if up else 1 / ZOOM_STEP)
+            else:
+                self._see(pg.ViewBox.YAxis, axis, move=PAN_STEP if up else -PAN_STEP)
+        else:
+            return False
+        return True
+
+    def _see(self, way: int, axis: int, zoom: float = 1.0, move: float = 0.0) -> None:
+        """Have a view show this much of what it did, about its middle, and this
+        share of it further along: held there from then on."""
+        box = self._y_boxes[axis]
+        low, high = box.viewRange()[way]
+        middle, half = (low + high) / 2 + move * (high - low), (high - low) / 2 * zoom
+        if way == pg.ViewBox.XAxis:
+            box.setXRange(middle - half, middle + half, padding=0)
+            self.time.setCurrentText(MANUAL)
+        else:
+            box.setYRange(middle - half, middle + half, padding=0)
+            self.y_mode.setCurrentText(MANUAL)
 
     def _cursor_key(self, event) -> bool:
         """Pick or move a cursor. False for a key that is not about them."""
@@ -1844,6 +1904,8 @@ class ScopeView(QWidget):
             if key in self._lanes:
                 values = values.astype(np.float32) * LANE_HEIGHT + self._lanes[key]
             curve.setData(times, values)
+            if (marks := self._marks.get(key)) is not None:
+                marks.show_on(x_from, x_to, curve.opts["pen"].color())
         self._fit_y()
 
     # --- writing it out -------------------------------------------------------------------

@@ -24,6 +24,14 @@ since the last version, and comes out in the next one.
   nothing.
 - **Cursors from the keyboard**: with a plot focused, **1** or **2** picks a cursor, and **Left**
   and **Right** move it, further with **Shift** and a sample at a time with **Ctrl**.
+- **Zooming and moving the plot from the keyboard**: **+** and **-** for time, **Alt** with the
+  arrows to move along it, and **Up** and **Down** for the voltage axis, as the *Time* section of
+  the manual's plot page says.
+- **Tooltips from the keyboard**: **Ctrl+F1** shows the one of whatever has the focus, in any
+  window and in an open menu, and **Ctrl+Shift+F1** explains the greyed controls near it.
+- A screen reader is told of errors, warnings, good news and a run stopping as they come.
+- *Tools > Settings > Shapes on the traces*: a shape on each analog trace and beside its name,
+  to tell them apart by more than their colour. Off to start with.
 - An accessibility page, `ACCESSIBILITY.md`, and a form for reporting a barrier.
 
 ### Changed

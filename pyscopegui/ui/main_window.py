@@ -51,13 +51,23 @@ from pyscopegui.core import (
 from pyscopegui.core.acquire import AUTO, SINGLE, STOP, Acquisition
 from pyscopegui.core.capture import HISTORIES, HISTORY_S, Capture
 from pyscopegui.core.context import Context
-from pyscopegui.core.events import PROBLEMS, EventLog, with_time
+from pyscopegui.core.events import ERROR, INFORMATION, PROBLEMS, EventLog, with_time
 from pyscopegui.core.excepthook import ExceptionLogger
 from pyscopegui.core.maths import Maths
 from pyscopegui.core.ranges import CHANGED, FINER, OVER, WITHIN, Change
 from pyscopegui.core.session import Session, Unit
 from pyscopegui.core.sharing import Sharer
-from pyscopegui.ui import clear_menu, column_widths, event_colours, icons, messages, theme
+from pyscopegui.ui import (
+    announce,
+    clear_menu,
+    column_widths,
+    event_colours,
+    explain,
+    icons,
+    messages,
+    plot_marks,
+    theme,
+)
 from pyscopegui.ui.console_view import SCRIPT_FOLDER, ConsoleView
 from pyscopegui.ui.data_view import DataView
 from pyscopegui.ui.decoded_view import DecodedView
@@ -305,6 +315,10 @@ class MainWindow(QMainWindow):
         #: The last warnings and errors, for Help > Diagnostics: (time, level, text).
         self.recent_problems: deque[tuple[str, str, str]] = deque(maxlen=RECENT_PROBLEMS)
         self.events.posted.connect(self._on_event)
+        #: Says the same to a screen reader, of what is worth looking up for.
+        self.announcer = announce.Announcer(self)
+        self.events.announced.connect(self.announcer.say)
+        explain.follow(QApplication.instance())
 
         self.ctx = Context(events=self.events)
         # Once there are settings: Save all remembers its folder in them.
@@ -458,7 +472,7 @@ class MainWindow(QMainWindow):
         copy_action.setToolTip(
             "Put a picture of the first plot on the clipboard, as Export PNG saves it."
         )
-        file_menu.setToolTipsVisible(True)
+        explain.in_menu(file_menu)
         file_menu.addSeparator()
         quit_action = icons.beside(file_menu.addAction("Exit", self.close), icons.EXIT)
         quit_action.setMenuRole(QAction.QuitRole)
@@ -475,7 +489,7 @@ class MainWindow(QMainWindow):
         self.workspace_menu.switch_requested.connect(self._switch_workspace)
 
         self.view_menu = self.menuBar().addMenu("&View")
-        self.view_menu.setToolTipsVisible(True)
+        explain.in_menu(self.view_menu)
         self._view_actions: dict[str, QAction] = {}
         self.reset_layout_action = QAction("Reset layout", self)
         self.reset_layout_action.setToolTip(
@@ -487,11 +501,11 @@ class MainWindow(QMainWindow):
         self._build_view_menu()
 
         tools_menu = self.menuBar().addMenu("&Tools")
-        tools_menu.setToolTipsVisible(True)
+        explain.in_menu(tools_menu)
         self.settings_menu = settings_menu = icons.beside(
             QMenu("Settings", tools_menu), icons.SETTINGS
         )
-        settings_menu.setToolTipsVisible(True)
+        explain.in_menu(settings_menu)
         tools_menu.addMenu(settings_menu)
         self.theme_menu = theme.menu(self)
         settings_menu.addMenu(self.theme_menu)
@@ -503,6 +517,12 @@ class MainWindow(QMainWindow):
         self.icons_action.toggled.connect(icons.set_shown)
         icons.on_standard_menus(QApplication.instance())  # Qt's own text menus too
         settings_menu.addAction(self.icons_action)
+        self.marks_action = QAction(plot_marks.TEXT, settings_menu)
+        self.marks_action.setCheckable(True)
+        self.marks_action.setChecked(plot_marks.chosen())
+        self.marks_action.setToolTip(plot_marks.TIP)
+        self.marks_action.toggled.connect(self._set_marks)
+        settings_menu.addAction(self.marks_action)
         self.history_menu = self._history_menu()
         settings_menu.addMenu(self.history_menu)
         self.memory_menu = self._memory_menu()
@@ -558,7 +578,7 @@ class MainWindow(QMainWindow):
         # thing to go looking for.
         tools_menu.addSeparator()
         self.reset_menu = icons.beside(tools_menu.addMenu("Reset"), icons.RESET)
-        self.reset_menu.setToolTipsVisible(True)
+        explain.in_menu(self.reset_menu)
         self.reset_menu.addAction(self.reset_layout_action)
         forget = icons.beside(
             self.reset_menu.addAction("Forget remembered folders", self._forget_folders),
@@ -1557,6 +1577,8 @@ class MainWindow(QMainWindow):
             unit.doing = ""
             if not quiet:
                 self.events.information(f"{title}: stopped.")
+                if not unit.restarting:
+                    self.events.announce(f"{title}: stopped.")
             if not unit.restarting:
                 # It stopped by itself -- a scope unplugged -- or was told to.
                 unit.acquisition.set_mode(STOP)
@@ -1741,7 +1763,7 @@ class MainWindow(QMainWindow):
         self.view_menu.addSeparator()
 
         standard = self.view_menu.addMenu("Standard panes")
-        standard.setToolTipsVisible(True)
+        explain.in_menu(standard)
         for kind in self.panes.kinds.values():
             if not kind.several or kind.named:
                 continue
@@ -1764,7 +1786,7 @@ class MainWindow(QMainWindow):
         extras = self.panes.extras()
         remove = self.view_menu.addMenu("Remove pane")
         remove.setEnabled(bool(extras))
-        remove.setToolTipsVisible(True)
+        explain.in_menu(remove)
         for name in extras:
             action = remove.addAction(
                 self.panes.docks[name].windowTitle(), lambda n=name: self.panes.remove(n)
@@ -1906,7 +1928,7 @@ class MainWindow(QMainWindow):
     def _udp_menu(self) -> QMenu:
         """*Tools > Settings > UDP multicast*: off, this computer only, or the network."""
         menu = QMenu("UDP multicast", self)
-        menu.setToolTipsVisible(True)
+        explain.in_menu(menu)
         menu.menuAction().setToolTip(UDP_TIP)
         udp_reach.set_reach(saved_udp_reach())
         self.sharer.follow_reach()
@@ -1980,7 +2002,7 @@ class MainWindow(QMainWindow):
     def _last_capture_menu(self) -> QMenu:
         """*Tools > Settings > Last capture*: whether what is on the plot is kept on closing."""
         menu = QMenu("Last capture", self)
-        menu.setToolTipsVisible(True)
+        explain.in_menu(menu)
         menu.menuAction().setToolTip(last_capture.TIP)
         group = QActionGroup(menu)
         group.setExclusive(True)
@@ -2118,7 +2140,7 @@ class MainWindow(QMainWindow):
     def _memory_menu(self) -> QMenu:
         """*Tools > Settings > Memory*: how much of what is free a run's history may take."""
         menu = QMenu("Memory", self)
-        menu.setToolTipsVisible(True)
+        explain.in_menu(menu)
         menu.menuAction().setToolTip(MEMORY_TIP)
         group = QActionGroup(menu)
         group.setExclusive(True)
@@ -2146,7 +2168,7 @@ class MainWindow(QMainWindow):
     def _widths_menu(self) -> QMenu:
         """*Tools > Settings > Column widths*: fitted, or fitted until dragged."""
         menu = QMenu("Column widths", self)
-        menu.setToolTipsVisible(True)
+        explain.in_menu(menu)
         menu.menuAction().setToolTip(WIDTHS_TIP)
         group = QActionGroup(menu)
         group.setExclusive(True)
@@ -2169,7 +2191,7 @@ class MainWindow(QMainWindow):
     def _history_menu(self) -> QMenu:
         """*Tools > Settings > History*: how long a stretch of each channel is kept."""
         menu = QMenu("History", self)
-        menu.setToolTipsVisible(True)
+        explain.in_menu(menu)
         menu.menuAction().setToolTip(HISTORY_TIP)
         group = QActionGroup(menu)
         group.setExclusive(True)
@@ -2290,9 +2312,17 @@ class MainWindow(QMainWindow):
         self.log.viewport().update()
         if at_end:
             bar.setValue(bar.maximum())
+        if level != INFORMATION:
+            self.announcer.say(message, urgent=level == ERROR)
         if level in PROBLEMS:
             self.recent_problems.append((f"{datetime.now():%H:%M:%S}", level, message))
             self._surface_log()
+
+    @Slot(bool)
+    def _set_marks(self, on: bool) -> None:
+        plot_marks.choose(on)
+        # Every plot draws its channels again, with shapes or without.
+        self.session.channels_changed.emit()
 
     @Slot(bool)
     def _set_log_times(self, on: bool) -> None:

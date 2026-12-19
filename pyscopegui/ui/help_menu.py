@@ -47,7 +47,7 @@ from pyscopegui.core.updates import is_newer as version_is_newer
 from pyscopegui.core.worker import Worker
 from pyscopegui.help import manual_text
 from pyscopegui.ui import diagnostics as diagnostics_report
-from pyscopegui.ui import fonts, icons, messages, theme
+from pyscopegui.ui import explain, fonts, icons, messages, theme
 from pyscopegui.ui.diagnostics import DiagnosticsDialog
 from pyscopegui.ui.dialog import Dialog
 
@@ -469,7 +469,14 @@ class HelpMenu(QObject):
         self.diagnostics: DiagnosticsDialog | None = None
 
         menu = window.menuBar().addMenu("&Help")
+        explain.in_menu(menu)
         icons.beside(menu.addAction("Documentation", self._open_docs), icons.HELP)
+        said = menu.addAction(f"{explain.TEXT}\t{explain.KEYS}", explain.explain)
+        said.setToolTip(explain.TIP)
+        greyed = menu.addAction(
+            f"{explain.GREYED_TEXT}\t{explain.GREYED_KEYS}", explain.explain_greyed
+        )
+        greyed.setToolTip(explain.GREYED_TIP)
         report = icons.beside(
             menu.addAction("Diagnostics...", self._show_diagnostics), icons.DIAGNOSTICS
         )

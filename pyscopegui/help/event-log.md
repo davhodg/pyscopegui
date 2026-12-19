@@ -13,6 +13,9 @@ line looks like:
 - anything else in the ordinary text colour, because a colour on every line is a colour that
   says nothing.
 
+With a screen reader running, errors, warnings and good news are said as they come, and so is a
+run stopping.
+
 The colours follow the theme: one set reads against a pale background, another against a
 dark one.
 

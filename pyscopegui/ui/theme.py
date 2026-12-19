@@ -26,6 +26,8 @@ from PySide6.QtCore import QSettings, Qt
 from PySide6.QtGui import QAction, QActionGroup
 from PySide6.QtWidgets import QApplication, QMenu, QWidget
 
+from pyscopegui.ui import explain
+
 SETTING = "appearance/theme"
 SYSTEM, LIGHT, DARK = "system", "light", "dark"
 #: In the order the menu offers them.
@@ -109,7 +111,7 @@ def menu(parent: QWidget, settings: QSettings | None = None) -> QMenu:
     the menu's own tooltip says the style as well.
     """
     out = QMenu(TITLE, parent)
-    out.setToolTipsVisible(True)
+    explain.in_menu(out)
     group = QActionGroup(out)
     group.setExclusive(True)
     current = chosen(settings)

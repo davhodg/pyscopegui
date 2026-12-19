@@ -8,7 +8,10 @@ contrast theme. This page is what is aimed for, not a claim of conformance to a 
 
 - **Keyboard.** Everything can be reached and used without a mouse, the control that has the
   focus can be seen, and nothing traps it.
-- **Screen readers.** Every control has a name that says what it does.
+- **Screen readers.** Every control has a name that says what it does, and warnings, errors and
+  the end of a run are announced.
+- **Tooltips.** **Ctrl+F1** shows the one of whatever has the focus, and **Ctrl+Shift+F1**
+  explains the greyed controls near it.
 - **Text size and scaling.** The window follows the system's text size and display scaling, and
   stays usable at twice the ordinary size.
 - **Colour.** Colour is never the only thing that says something, and what is coloured can be
@@ -19,18 +22,13 @@ contrast theme. This page is what is aimed for, not a claim of conformance to a 
 
 - What the **plots** show is not described to a screen reader. What each channel reads at the
   cursors is in the channel list, and what it measures is in the Measurements pane.
-- Warnings, errors and the end of a run are not announced to a screen reader: they are in the
-  Event Log.
-- Zooming the plot, and dragging it along or up and down, need a mouse. **Time**, the seconds
-  beside it and **Y** choose what is in view from the keyboard.
-- Much of what is explained is in tooltips, which need a mouse held over a control. A screen
-  reader can read them.
-- Traces are told apart on the plot by colour alone. Each is in a shade that can be made out on
+- Traces are told apart on the plot by colour alone until *Tools > Settings > Shapes on the
+  traces* is ticked. Each is in a shade that can be made out on
   the light or the dark background, but a colour you choose is drawn as you chose it, and a
   reference is drawn faded. Right-click a channel, or press the Menu key on it, to choose its
   colour.
 
-It has not yet been tried with a screen reader or in a high contrast theme.
+It has not yet been tried by hand with a screen reader or in a high contrast theme.
 
 ## Reporting a barrier
 
@@ -54,6 +52,8 @@ A change to what is on screen keeps to these:
   darkens or lightens it until it has the contrast it needs: 3:1 for a line, 4.5:1 for text.
 - **A row of controls that could be wide is a `WrapRow`**, from `pyscopegui/ui/wrap_row.py`, which
   goes on to another line at a large text size.
+- **A menu with tooltips is given to `explain.in_menu`**, so that the keys work in it too. The
+  end of something that takes a while is told to a screen reader with `events.announce`.
 - **A new control can be reached with the keyboard and has a name**, a button that is only a
   symbol included. `tests/test_accessibility.py` fails for one without.
 - **A new dialog is made from `pyscopegui/ui/dialog.py`**, which starts the keyboard on the first

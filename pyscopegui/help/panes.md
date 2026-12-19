@@ -78,6 +78,13 @@ The last column runs to the edge of the pane either way. The readings -- at the 
 the channel list, and every number in Measurements -- are as wide as the longest they get,
 so that they do not jump about as they change, until they are dragged.
 
+## What a control does
+
+Hold the mouse over a control for its explanation. From the keyboard, **Ctrl+F1** shows the one of
+whatever has the focus, in any window and in an open menu; pressed again, it goes away.
+**Ctrl+Shift+F1** explains the greyed controls near it, which the keyboard passes over. Both
+are on the *Help* menu.
+
 ## Light or dark
 
 pyscopegui follows the operating system's light or dark setting. *Tools > Settings > Theme*

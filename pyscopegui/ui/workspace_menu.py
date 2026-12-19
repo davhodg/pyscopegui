@@ -34,7 +34,7 @@ from PySide6.QtWidgets import (
 
 from pyscopegui.core import workspaces
 from pyscopegui.core.context import Context
-from pyscopegui.ui import icons, messages
+from pyscopegui.ui import explain, icons, messages
 from pyscopegui.ui.dialog import Dialog
 
 NEW_TIP = (
@@ -79,7 +79,7 @@ class WorkspaceMenu(QObject):
         self.window = window
         self.ctx = ctx
         self.menu = QMenu("Workspace")
-        self.menu.setToolTipsVisible(True)
+        explain.in_menu(self.menu)
         self._build()
 
     def _build(self) -> None:
@@ -93,7 +93,7 @@ class WorkspaceMenu(QObject):
         self.save_as_action.setToolTip(SAVE_AS_TIP)
 
         switch = self.menu.addMenu("Switch to")
-        switch.setToolTipsVisible(True)
+        explain.in_menu(switch)
         switch.setToolTip(SWITCH_TIP)
         for name in workspaces.names():
             action = switch.addAction(name, lambda n=name: self._switch(n))
