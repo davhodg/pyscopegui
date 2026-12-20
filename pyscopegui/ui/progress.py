@@ -71,13 +71,23 @@ def with_progress(
     dialog.setAutoReset(False)
     dialog.setValue(0)
     dialog.canceled.connect(worker.cancelled.set)
-    worker.moved.connect(dialog.setValue)
+    # Not straight to the bar: what the job said is queued for this thread, and
+    # a job over before it is waited for leaves all of it there, for the bar
+    # to be given after it has been closed, and its window perhaps with it.
+    running = [True]
+
+    def moved(value: int) -> None:
+        if running[0]:
+            dialog.setValue(value)
+
+    worker.moved.connect(moved)
     waiting = QEventLoop()
     worker.finished.connect(waiting.quit)
     worker.start()
     if not worker.isFinished():
         waiting.exec()
     worker.wait()
+    running[0] = False
     dialog.close()
     dialog.deleteLater()
     if worker.error is not None:

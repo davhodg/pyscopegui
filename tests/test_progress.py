@@ -9,6 +9,7 @@ import pytest
 
 from pyscopegui.backends.base import DIGITAL, LOST, Channel, Scale
 from pyscopegui.core.capture import Bit, Record
+from pyscopegui.ui import progress
 from pyscopegui.ui.progress import CancelledError, _Job, with_progress
 
 
@@ -23,6 +24,38 @@ def test_the_job_runs_on_another_thread_and_what_it_gives_comes_back(app):
 
     assert with_progress(None, "Writing", 100, job) == "written"
     assert ran_on and ran_on[0] is not threading.main_thread()
+
+
+def test_the_bar_is_not_moved_once_it_is_closed(app, monkeypatch):
+    """A job over before it was waited for left what it said queued, which moved
+    the bar after it had gone: on macOS, with its window going too, a crash."""
+    made = []
+
+    class Bar(progress.QProgressDialog):
+        def __init__(self, *args):
+            super().__init__(*args)
+            made.append(self)
+
+        def close(self):
+            closed = super().close()
+            self.when_closed = self.value()  # closing resets it
+            return closed
+
+    monkeypatch.setattr(progress, "QProgressDialog", Bar)
+    on_its_way = threading.Event()
+    real_start = progress._Job.start
+
+    def start(worker):
+        real_start(worker)
+        worker.wait()  # over before it is waited for, as a quick job can be
+        on_its_way.set()
+
+    monkeypatch.setattr(progress._Job, "start", start)
+    with_progress(None, "Writing", 100, lambda step: [step(done) for done in range(1, 101)])
+    assert on_its_way.is_set()
+    app.processEvents()
+    (bar,) = made
+    assert bar.value() == bar.when_closed
 
 
 def test_what_the_job_raises_is_raised_here(app):
