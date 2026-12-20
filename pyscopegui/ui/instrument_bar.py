@@ -21,7 +21,7 @@ from PySide6.QtWidgets import QButtonGroup, QMenu, QStyle, QToolBar, QToolButton
 from pyscopegui import backends
 from pyscopegui.core.acquire import AUTO, MODES, NORMAL, SINGLE, STOP
 from pyscopegui.core.context import Context
-from pyscopegui.ui import icons
+from pyscopegui.ui import icons, split_button
 
 ADD_TIP = (
     "Add an instrument to the Instrument pane, where it is opened and set up.\n"
@@ -100,6 +100,7 @@ class InstrumentBar(QToolBar):
             action.setData(name)
             action.triggered.connect(lambda _on=False, n=name: self.add_requested.emit(n))
         self.add.setMenu(self.kinds)
+        split_button.give_keys(self.add)
 
         #: Mode -> its button. One of them is always pressed in.
         self.modes: dict[str, QToolButton] = {}

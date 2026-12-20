@@ -115,6 +115,35 @@ def test_an_open_menu_explains_the_entry_picked_out(app):
     menu.close()
 
 
+@pytest.mark.parametrize(
+    ("key", "modifier", "opened"),
+    [
+        (Qt.Key_Down, Qt.AltModifier, True),
+        (Qt.Key_Up, Qt.AltModifier, True),
+        (Qt.Key_F4, Qt.NoModifier, True),
+        (Qt.Key_F4, Qt.AltModifier, False),
+        (Qt.Key_Down, Qt.NoModifier, False),
+    ],
+)
+def test_the_keys_open_what_is_under_a_buttons_arrow(plot, monkeypatch, key, modifier, opened):  # noqa: F811
+    button = plot.export_button
+    pressed, shown = [], []
+    monkeypatch.setattr(button, "showMenu", lambda: shown.append(1))
+    button.clicked.disconnect()  # not a file dialog
+    button.clicked.connect(lambda: pressed.append(1))
+    QTest.keyClick(button, key, modifier)
+    assert shown == ([1] if opened else []) and not pressed
+    QTest.keyClick(button, Qt.Key_Space)
+    assert pressed == [1], "and Space still presses it"
+
+
+def test_add_instrument_has_the_keys_too(window, monkeypatch):
+    shown = []
+    monkeypatch.setattr(window.instrument_bar.add, "showMenu", lambda: shown.append(1))
+    QTest.keyClick(window.instrument_bar.add, Qt.Key_F4)
+    assert shown == [1]
+
+
 # --- what is greyed ----------------------------------------------------------------------------
 def test_the_greyed_controls_nearest_the_focus_are_explained(app):
     window = QWidget()

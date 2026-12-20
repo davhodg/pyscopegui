@@ -49,7 +49,8 @@ The arrow on the **Export CSV...** button has **Export PNG...**, which is under 
 well. It saves a picture of the plot and its channel list as they look at that moment, at
 the size they are on the screen: for a report, or to send to somebody. **Copy PNG**, beside
 it and under *File*, puts the same picture on the clipboard instead, to paste straight into
-a document or an email. Pressing the button itself still writes CSV.
+a document or an email. Pressing the button itself still writes CSV. From the keyboard, **Alt+Down**
+or **F4** on the button opens what is under its arrow, and **Space** presses it.
 
 ## The channel list
 

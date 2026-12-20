@@ -9,6 +9,12 @@ since the last version, and comes out in the next one.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Alt+Down** or **F4** opens what is under the arrow beside **Export CSV...** and **Add
+  instrument**: on a plot's own Export, PNG, Copy and between the cursors could only be reached
+  with the mouse.
+
 ## [0.5.0] - 2026-12-20
 
 ### Added

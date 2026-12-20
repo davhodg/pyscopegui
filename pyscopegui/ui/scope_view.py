@@ -76,7 +76,7 @@ from pyscopegui.core.measure import Measured, measure_held
 from pyscopegui.core.ranges import OVER
 from pyscopegui.core.session import Session, Unit
 from pyscopegui.core.triggers import PROTOCOL, RUNT, WINDOW
-from pyscopegui.ui import event_colours, explain, fonts, icons, plot_marks, shades
+from pyscopegui.ui import event_colours, explain, fonts, icons, plot_marks, shades, split_button
 from pyscopegui.ui.can_dialog import CanDialog
 from pyscopegui.ui.column_widths import ColumnWidths
 from pyscopegui.ui.decode_dialog import I2cDialog, ParallelDialog, SpiDialog, UartDialog
@@ -755,6 +755,7 @@ class ScopeView(QWidget):
             COPY_PICTURE_TIP
         )
         self.export_button.setMenu(self.export_menu)
+        split_button.give_keys(self.export_button)
         bar.addStretch()
         bar.addWidget(QLabel("Cursors:"))
         bar.addWidget(self.cursors)

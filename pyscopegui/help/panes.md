@@ -85,6 +85,9 @@ whatever has the focus, in any window and in an open menu; pressed again, it goe
 **Ctrl+Shift+F1** explains the greyed controls near it, which the keyboard passes over. Both
 are on the *Help* menu.
 
+On a button with an arrow beside it, such as **Export CSV...**, **Alt+Down** or **F4** opens
+what is under the arrow, as it opens the list of a drop-down; **Space** presses the button.
+
 ## Light or dark
 
 pyscopegui follows the operating system's light or dark setting. *Tools > Settings > Theme*
