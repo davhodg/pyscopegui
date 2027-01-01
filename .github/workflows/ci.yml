@@ -22,7 +22,7 @@ jobs:
   # Every push: Windows once, on the installer's Python, and Linux, whose runners
   # are quick, on every supported Python: bugs that appear only on the oldest
   # are real, but they are rarely platform specific. The other Windows
-  # versions, Linux on Arm and macOS run before a release (platforms below),
+  # versions, Linux on ARM and macOS run before a release (platforms below),
   # and nothing is published until they have passed.
   test:
     name: Test on ${{ matrix.os }}, Python ${{ matrix.python }}
@@ -83,7 +83,7 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: python -m pyscopegui --selftest
 
-  # The rest of the supported systems, from their own workflow (Windows on Arm
+  # The rest of the supported systems, from their own workflow (Windows on ARM
   # has one that runs apart, windows-arm.yml): where something may be published
   # -- a release tag, or a run by hand, which is the check before tagging -- and
   # for a pull request, whose author most likely cannot try those machines before
@@ -176,7 +176,7 @@ jobs:
   # files get attestations of where they were built. Each index needs a
   # publisher registered for workflow ci.yml and the environment named below.
   #
-  # After every test run but Windows on Arm's, *and* the installer build, so
+  # After every test run but Windows on ARM's, *and* the installer build, so
   # nothing reaches PyPI with no installer beside it. The other way about can
   # happen: the installer's release is made before this job starts, so a run
   # that stops here leaves a release with no package behind it, and this job

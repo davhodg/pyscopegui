@@ -3,8 +3,10 @@
 """What is on the plot on closing is kept in the workspace, and opened again next time."""
 
 import json
+import time
 
 import pytest
+from PySide6.QtCore import QTimer
 
 from pyscopegui.core import last_capture
 from pyscopegui.ui.progress import CancelledError
@@ -25,7 +27,13 @@ def another(app):
 
     made = MainWindow()
     made.show()
-    app.processEvents()  # opened again once the window is up
+    # Opened again once the window is up, by a timer of its own: one set after it
+    # has run only when it has, which on a slow computer is not the first time round.
+    up = []
+    QTimer.singleShot(0, lambda: up.append(True))
+    deadline = time.monotonic() + 5
+    while not up and time.monotonic() < deadline:
+        app.processEvents()
     app.processEvents()  # and the file's samples arrive from the event loop
     return made
 

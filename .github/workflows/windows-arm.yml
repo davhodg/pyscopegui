@@ -1,13 +1,13 @@
-name: Windows Arm
+name: Windows on ARM
 
-# Windows on Arm, in a workflow of its own so that its result shows apart from
+# Windows on ARM, in a workflow of its own so that its result shows apart from
 # CI's: it is the platform most likely to lack a library (libusb, for one), and
-# a failure here should not mark a release run as failed. Tried on Python 3.14,
-# where every library pyscopegui needs has a ready-made Arm download, so it
-# runs as Arm and not under emulation.
+# a failure here should not mark a release run as failed. Every library
+# pyscopegui needs here has a ready-made ARM download for these Pythons, so it
+# runs as ARM and not under emulation.
 #
 # It runs for every release tag, every pull request and on demand: Actions tab
-# > Windows Arm > Run workflow, or
+# > Windows on ARM > Run workflow, or
 #
 #   gh workflow run windows-arm.yml
 #
@@ -28,7 +28,7 @@ permissions:
 
 jobs:
   test:
-    name: Test on Windows Arm, Python ${{ matrix.python }}
+    name: Test on Windows ARM, Python ${{ matrix.python }}
     runs-on: windows-11-arm
     strategy:
       fail-fast: false
