@@ -19,14 +19,18 @@ PROJECT = Path(__file__).resolve().parent.parent
 
 
 def test_every_python_the_launcher_chooses_is_tested_on_windows():
-    """What the launcher picks on Windows is what CI tests there."""
+    """What the launcher picks on Windows is what CI tests there, on a push or
+    before a release."""
     import re
 
     chosen = re.search(r"for %%V in \(([\d. ]+)\)", (PROJECT / "pyscopegui.cmd").read_text("utf-8"))
-    ci = (PROJECT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    workflows = PROJECT / ".github" / "workflows"
+    ci = "".join(
+        (workflows / name).read_text(encoding="utf-8") for name in ("ci.yml", "platforms.yml")
+    )
     tested = set(re.findall(r'os: windows-latest, python: "([\d.]+)"', ci))
-    newest = chosen.group(1).split()[:2]
-    assert set(newest) <= tested, f"CI tests {sorted(tested)}, the launcher prefers {newest}"
+    offered = chosen.group(1).split()
+    assert set(offered) <= tested, f"CI tests {sorted(tested)}, the launcher offers {offered}"
 
 
 @pytest.mark.parametrize("name", ("pyscopegui.cmd", "pyscopegui.sh"))

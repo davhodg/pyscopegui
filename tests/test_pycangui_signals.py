@@ -246,7 +246,9 @@ def test_a_quiet_pycangui_is_said_once(signals, app, monkeypatch):
 
     warned = []
     signals.warning.connect(warned.append)
-    monkeypatch.setattr(pycangui, "QUIET_S", 0.0)
+    # Below nought, not at it: before Python 3.13 the clock on Windows moves in
+    # steps of 16 ms, so no time at all may have passed.
+    monkeypatch.setattr(pycangui, "QUIET_S", -1.0)
     signals._check_heard()
     signals._check_heard()
     assert len(warned) == 1 and "Signals for pyscopegui" in warned[0]
