@@ -4,8 +4,8 @@ Bug reports, fixes and features are all welcome. pyscopegui is looked after by o
 own time, so there is no promised response time, but every issue and pull request is read.
 
 Questions, and ideas not yet ready to be a feature request, are issues too: choose *Question or
-idea* when opening one. Security problems go through [SECURITY.md](SECURITY.md), not a public issue. Everyone taking part is asked to follow the
-[code of conduct](CODE_OF_CONDUCT.md).
+idea* when opening one. Security problems go through [SECURITY.md](SECURITY.md), not a public issue.
+Everyone taking part is asked to follow the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Policy
 
@@ -41,6 +41,9 @@ the *Built with* table in the README.
 **Makers' libraries are never bundled.** A back end loads the instrument maker's own library at
 run time, from wherever the maker's installer put it, and says so plainly when it is not there.
 sigrok's protocol decoders are GPL-3.0: run them as a separate process, never import them.
+
+**No proprietary material.** No captures, identifiers or code belonging to a company or product.
+Samples and tests use files written for pyscopegui or openly licensed ones.
 
 **Licensing.** Contributions are made under the Apache License 2.0, as section 5 of the licence
 says. Every source file starts with its SPDX licence line, and `tests/test_headers.py` checks it.
@@ -81,14 +84,17 @@ half-made `.venv` behind.
 ## Tests and style
 
 ```
-.venv\Scripts\python -m pytest
+.venv\Scripts\python -m pytest -n auto
 .venv\Scripts\python -m ruff check .
 .venv\Scripts\python -m ruff format .
 ```
 
-ruff sets the formatting, with lines of up to 100 characters. In prose -- the README, messages,
-comments and docstrings -- sentences are separated by one space. Comments say *why*; the code
-already says what.
+The suite splits cleanly across processes, so `-n auto` is the quick way to run all of it.
+Leave it off when running a single file: starting the workers costs more than the file does.
+
+ruff sets the formatting, with lines of up to 100 characters. In prose -- the manual, the README,
+messages, comments and docstrings -- sentences are separated by one space. Comments say *why*; the
+code already says what.
 
 `python build/icon.py` regenerates `pyscopegui.ico` and `pyscopegui.png` from the two SVGs in
 `pyscopegui/resources`. Run it after editing either.
@@ -106,18 +112,18 @@ Python.
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs the tests and lint on every push: the latest Python on Windows and
-Linux, and the oldest supported Python on Linux as well, since bugs that only appear on the floor
-are real but rarely platform specific. The installer is built, and the package published, only
-for a release -- push a `v*` tag, or start the workflow by hand from the Actions tab. See
-*Versions and releases* below.
+`.github/workflows/ci.yml` runs the tests and lint on every push, to any branch: the latest Python
+on Windows and Linux, and the oldest supported Python on Linux as well, since bugs that only appear
+on the floor are real but rarely platform specific. The installer is built, and the package
+published, only for a release -- push a `v*` tag, or start the workflow by hand from the Actions
+tab. See *Versions and releases* below.
 
-`.github/workflows/platforms.yml` tries macOS on Apple silicon and Intel, and Linux on Arm, which
-pyscopegui is not released for but may well run on. It runs for a release tag, a run by hand and a
-pull request, or on its own with `gh workflow run platforms.yml`. `.github/workflows/windows-arm.yml`
-does the same for Windows on Arm, as a workflow of its own, so its result shows apart from CI's
-(`gh workflow run windows-arm.yml`). Nothing waits for either: a failure there is something to know
-about, not a reason to hold a release back.
+`.github/workflows/platforms.yml` runs the tests on macOS, Apple silicon and Intel, and on Linux on
+Arm, the other supported systems. It runs for a release tag, a run by hand and a pull request, or on
+its own with `gh workflow run platforms.yml`. `.github/workflows/windows-arm.yml` does the same for
+Windows on Arm, as a workflow of its own, so its result shows apart from CI's (`gh workflow run
+windows-arm.yml`). Nothing waits for either: a failure there is looked into, not a reason to hold a
+release back.
 
 `python build/screenshots.py` takes a picture of the window on its demo instrument, into
 `build/work`, for seeing how it looks after a change. The screenshot in the README and on PyPI,

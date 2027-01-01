@@ -20,4 +20,4 @@
 
 ## Tested on
 
-<!-- Windows or Linux; the instrument, if real hardware was used. -->
+<!-- Windows, Linux or macOS; the instrument, if real hardware was used. -->

@@ -9,8 +9,13 @@ since the last version, and comes out in the next one.
 
 ## [Unreleased]
 
+### Changed
+
+- The lowest versions of the libraries pyscopegui needs are the ones it is tested with, among them PySide6 6.12.1, numpy 2.5 and python-can 4.7.
+
 ### Fixed
 
+- **Ctrl+F1** on macOS: the tooltip stays when the key is let go.
 - **Alt+Down** or **F4** opens what is under the arrow beside **Export CSV...** and **Add
   instrument**: on a plot's own Export, PNG, Copy and between the cursors could only be reached
   with the mouse.

@@ -1,15 +1,14 @@
 name: More platforms
 
-# The platforms pyscopegui is not released for but may well run on: macOS on
-# Apple silicon and Intel, and Linux on Arm. Tried on Python 3.14. Windows on
-# Arm has a workflow of its own, windows-arm.yml.
+# The supported systems beyond Windows and Linux on x86-64: macOS on Apple
+# silicon and Intel, and Linux on Arm. Tried on Python 3.14. Windows on Arm
+# has a workflow of its own, windows-arm.yml.
 #
 # Called by ci.yml for every release tag, every run by hand and every pull
 # request; ordinary pushes do not run it, so they do not wait for three more
-# machines. Publishing does not wait for it either: these platforms are not
-# claimed, so a failure here is something to know about, not a reason to hold
-# a release back. On its own, on demand: Actions tab > More platforms > Run
-# workflow, or
+# machines. Publishing does not wait for it either: a failure here is looked
+# into, not a reason to hold a release back. On its own, on demand: Actions tab
+# > More platforms > Run workflow, or
 #
 #   gh workflow run platforms.yml
 #

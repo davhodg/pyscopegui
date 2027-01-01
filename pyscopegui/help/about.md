@@ -23,8 +23,9 @@ a release is behind everything pulled since: how many newer commits GitHub has o
 this folder is on, and it offers to open the list of them. A branch GitHub does not have is
 compared with master.
 
-This is the only time pyscopegui goes online, and only because you asked. Nothing about your
-computer is sent, and nothing is downloaded or installed.
+This is the only time pyscopegui goes on the internet, and only because you asked. Nothing about
+your computer is sent, and nothing is downloaded or installed. What it can share with other
+programs, on this computer or the local network, is in [UDP multicast](udp-multicast.md).
 
 **Help > Licences...** shows pyscopegui's own Apache-2.0 licence, the NOTICE attributions
 and the third-party notices, all shipped with the application.

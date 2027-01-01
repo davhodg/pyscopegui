@@ -44,21 +44,23 @@ classifiers = [
     "Topic :: Software Development :: Embedded Systems",
     "Topic :: System :: Hardware",
 ]
+# The lowest versions are the ones CI last passed with, raised at each
+# release: CI installs the newest, so nothing older is tested. The USB
+# and serial packages are left where they are, as they rarely change.
 dependencies = [
     # Essentials, not the full PySide6: the "addons" wheel is the rest of Qt
     # (3D, Charts, Multimedia, WebEngine), which pyscopegui never imports, and
-    # the GPL-only modules live there too. 6.8 for choosing light or dark
-    # (QStyleHints.setColorScheme).
-    "PySide6-Essentials>=6.8",
-    "pyqtgraph>=0.13",
-    "numpy>=1.26",
+    # the GPL-only modules live there too.
+    "PySide6-Essentials>=6.12.1",
+    "pyqtgraph>=0.14.0",
+    "numpy>=2.5.5",
     # For a scope on USB, through whichever VISA library is installed. Imported
     # only when one is opened that way.
-    "pyvisa>=1.13",
+    "pyvisa>=1.16.2",
     # The VISA library looked in when the computer has none, or has one that
     # does not list the scope: pure Python, reaching the scope through libusb
     # with pyusb. MIT and BSD, and small.
-    "pyvisa-py>=0.7",
+    "pyvisa-py>=0.8.1",
     "pyusb>=1.2",
     # libusb itself, ready-made: LGPL-2.1, as a separate library loaded at run
     # time, which is how the LGPL lets it be used. None is published for
@@ -69,11 +71,11 @@ dependencies = [
     # Decoded CAN frames, sent on to pycangui and any other python-can program
     # through its udp_multicast interface. LGPL-3.0, the same terms as Qt, and
     # a few megabytes with what it brings. Imported only when a frame is sent.
-    "python-can>=4.4",
+    "python-can>=4.7.0",
     # python-can's udp_multicast bus packs frames with it, and python-can asks
     # for it everywhere but Windows -- where the bus then will not start.
     # Apache-2.0, small, nothing of its own.
-    "msgpack>=1.0; sys_platform == 'win32'",
+    "msgpack>=1.2.4; sys_platform == 'win32'",
 ]
 
 [project.urls]

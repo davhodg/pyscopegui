@@ -7,28 +7,27 @@ contrast theme. This page is what is aimed for, not a claim of conformance to a 
 ## What is aimed for
 
 - **Keyboard.** Everything can be reached and used without a mouse, the control that has the
-  focus can be seen, and nothing traps it.
+  focus can be seen, and nothing traps it. **Ctrl+F1** shows the tooltip of the control that has
+  the focus, and **Ctrl+Shift+F1** explains the greyed controls near it.
 - **Screen readers.** Every control has a name that says what it does, and warnings, errors and
   the end of a run are announced.
-- **Tooltips.** **Ctrl+F1** shows the one of whatever has the focus, and **Ctrl+Shift+F1**
-  explains the greyed controls near it.
 - **Text size and scaling.** The window follows the system's text size and display scaling, and
   stays usable at twice the ordinary size.
 - **Colour.** Colour is never the only thing that says something, and what is coloured can be
   read in the light, dark and high contrast themes.
-- **The command line.** A failure says why and exits with a code that is not zero.
+- **The command line.** `--help` says what each option does, and a failure says why and exits
+  with a code that is not zero.
 
 ## Known limitations
 
 - What the **plots** show is not described to a screen reader. What each channel reads at the
   cursors is in the channel list, and what it measures is in the Measurements pane.
-- Traces are told apart on the plot by colour alone until *Tools > Settings > Shapes on the
-  traces* is ticked. Each is in a shade that can be made out on
-  the light or the dark background, but a colour you choose is drawn as you chose it, and a
-  reference is drawn faded. Right-click a channel, or press the Menu key on it, to choose its
-  colour.
-
-It has not yet been tried by hand with a screen reader or in a high contrast theme.
+- Traces are told apart on the plot by colour alone until *Tools > Settings > Shapes on the traces*
+  is ticked. Each is in a shade that can be made out on the light or the dark background, but a
+  colour you choose is drawn as you chose it, and a reference is drawn faded. Right-click a channel,
+  or press the Menu key on it, to choose its colour.
+- With the system's text size turned up, the icons on buttons and in menus stay their usual size
+  beside the larger words. Display scaling enlarges both.
 
 ## Reporting a barrier
 

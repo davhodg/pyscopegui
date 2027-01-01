@@ -83,17 +83,10 @@ def test_a_dialog_has_the_keys_once_it_has_the_focus(app):
     box.setFocus()
     app.processEvents()
     assert QApplication.focusWidget() is box
-    # The shortcut rather than the keys: on macOS's off-screen platform the
-    # dialog is never the active window, and Qt gives a window's keys to that.
-    (keys,) = [
-        shortcut
-        for shortcut in dialog.findChildren(QShortcut)
-        if shortcut.key().toString() == explain.KEYS
-    ]
-    keys.activated.emit()
+    QTest.keyClick(box, Qt.Key_F1, Qt.ControlModifier)
     assert QToolTip.isVisible() and QToolTip.text() == "what it is for"
     kept = len(dialog.findChildren(QShortcut))
-    keys.activated.emit()
+    QTest.keyClick(box, Qt.Key_F1, Qt.ControlModifier)
     app.processEvents()
     assert len(dialog.findChildren(QShortcut)) == kept, "one to a window, however often it is used"
     dialog.close()
@@ -111,7 +104,7 @@ def test_an_open_menu_explains_the_entry_picked_out(app):
     assert not QToolTip.isVisible()
     menu.setActiveAction(entry)
     QTest.keyClick(menu, Qt.Key_F1, Qt.ControlModifier)
-    assert QToolTip.text() == "Reads it." and menu.isVisible()
+    assert QToolTip.isVisible() and QToolTip.text() == "Reads it." and menu.isVisible()
     menu.close()
 
 

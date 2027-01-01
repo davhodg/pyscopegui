@@ -1,8 +1,11 @@
 name: CI
 
 on:
+  # Every branch: work is tested where it is done, before it reaches master.
+  # Only the tests run for a branch; the other systems, the installer and
+  # publishing have conditions of their own below.
   push:
-    branches: [master, main]
+    branches: ["**"]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
@@ -102,9 +105,13 @@ jobs:
     needs: test
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
-    # Publishing the release is the one write in the workflow.
+    # Publishing the release is the one write in the workflow. The attestation
+    # needs the last two: a short-lived token from GitHub to sign with, and
+    # leave to store what it signed.
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v7
 
@@ -132,6 +139,17 @@ jobs:
             dist/*-setup.exe
             THIRD-PARTY-NOTICES.txt
           if-no-files-found: error
+
+      # Where the installer came from, signed by GitHub with Sigstore and kept in
+      # a public log: anyone can check a download was built by this workflow
+      # from the tagged commit, with `gh attestation verify <file> --repo
+      # davhodg/pyscopegui`. Not Authenticode, so Windows does not read it and
+      # SmartScreen is unchanged.
+      - name: Attest where the installer was built
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: dist/*-setup.exe
 
       # The release's description is the tag's section of the changelog, so
       # the release page and the manual cannot say different things. A tag
