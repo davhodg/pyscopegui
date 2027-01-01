@@ -112,18 +112,20 @@ Python.
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs the tests and lint on every push, to any branch: the latest Python
-on Windows and Linux, and the oldest supported Python on Linux as well, since bugs that only appear
-on the floor are real but rarely platform specific. The installer is built, and the package
-published, only for a release -- push a `v*` tag, or start the workflow by hand from the Actions
-tab. See *Versions and releases* below.
+`.github/workflows/ci.yml` runs the tests and lint on every push, to any branch: Python 3.14 on
+Windows, and every supported Python on Linux, since bugs that only appear on the oldest are real but
+rarely platform specific.
 
-`.github/workflows/platforms.yml` runs the tests on macOS, Apple silicon and Intel, and on Linux on
-Arm, the other supported systems. It runs for a release tag, a run by hand and a pull request, or on
-its own with `gh workflow run platforms.yml`. `.github/workflows/windows-arm.yml` does the same for
-Windows on Arm, as a workflow of its own, so its result shows apart from CI's (`gh workflow run
-windows-arm.yml`). Nothing waits for either: a failure there is looked into, not a reason to hold a
-release back.
+`.github/workflows/platforms.yml` tests the rest of the supported systems: the other Pythons on
+Windows, Windows Server 2022 as the closest to Windows 10, macOS on Apple silicon and Intel, and
+Linux on Arm. It runs for a release tag, a run by hand and a pull request, or on its own with
+`gh workflow run platforms.yml`. `.github/workflows/windows-arm.yml` does the same for
+Windows on Arm, as a workflow of its own, so its result shows apart from CI's
+(`gh workflow run windows-arm.yml`); nothing waits for it.
+
+The installer is built, and the package published, only for a release -- push a `v*` tag, or start
+the workflow by hand from the Actions tab -- and only once everything in `ci.yml` and
+`platforms.yml` has passed. See *Versions and releases* below.
 
 `python build/screenshots.py` takes a picture of the window on its demo instrument, into
 `build/work`, for seeing how it looks after a change. The screenshot in the README and on PyPI,

@@ -100,14 +100,14 @@ pyscopegui names any that are missing as it starts.
 
 | System | Tested with |
 |---|---|
-| Windows 10 or 11, x86-64 | Python 3.14 and 3.15 |
+| Windows 10 or 11, x86-64 | Python 3.12 to 3.15 |
 | Windows 10 or 11, x86-64, with the [installer](https://github.com/davhodg/pyscopegui/releases/latest) | its own Python 3.14: nothing else to install |
 | Windows 11, ARM64 | Python 3.14 |
 | Linux, x86-64 | Python 3.12 to 3.15 |
 | Linux, ARM64 (glibc 2.39 or later: Ubuntu 24.04, Debian 13, Raspberry Pi OS trixie) | Python 3.14 |
 | macOS, Apple silicon or Intel | Python 3.14 |
 
-CI tests Windows and Linux on x86-64 on every push, and the rest for each release. Instruments have so far been tried only on Windows 10 and 11. A PicoScope needs the PicoSDK built for the same system as the Python pyscopegui runs on: x86-64 or ARM64.
+CI tests Python 3.14 on Windows, and Linux on x86-64, on every push, and the rest for each release. Instruments have so far been tried only on Windows 10 and 11. A PicoScope needs the PicoSDK built for the same system as the Python pyscopegui runs on: x86-64 or ARM64.
 
 ## Built with
 
