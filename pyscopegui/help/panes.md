@@ -82,7 +82,8 @@ so that they do not jump about as they change, until they are dragged.
 
 Hold the mouse over a control for its explanation. From the keyboard, **Ctrl+F1** shows the one of
 whatever has the focus, in any window and in an open menu; pressed again, it goes away.
-**Ctrl+Shift+F1** explains the greyed controls near it, which the keyboard passes over. Both
+**Ctrl+Shift+F1** lists the greyed controls near it, which the keyboard passes over, and explains
+each; pressed again, it closes the list. Both
 are on the *Help* menu.
 
 On a button with an arrow beside it, such as **Export CSV...**, **Alt+Down** or **F4** opens

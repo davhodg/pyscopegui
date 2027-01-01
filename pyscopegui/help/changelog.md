@@ -12,6 +12,7 @@ since the last version, and comes out in the next one.
 ### Changed
 
 - The lowest versions of the libraries pyscopegui needs are the ones it is tested with, among them PySide6 6.12.1, numpy 2.5 and python-can 4.7.
+- What **Ctrl+Shift+F1** shows says what it is a list of, and how to close it.
 
 ### Fixed
 
