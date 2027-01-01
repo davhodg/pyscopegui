@@ -86,9 +86,18 @@ def test_a_script_that_exits_does_not_close_anything(console, tmp_path, window):
 
 
 # --- the commands ------------------------------------------------------------------------------
+def until_more_than(names, window, count):
+    """Wait until more samples than this are held, however busy the computer: on a
+    slow one a tenth or two of a second can go by with none."""
+    deadline = time.monotonic() + 10
+    while window.capture.stored() <= count and time.monotonic() < deadline:
+        names["wait"](0.05)
+    assert window.capture.stored() > count, "the demo sent too little in ten seconds"
+
+
 def test_a_capture_end_to_end(names, window):
     names["run"]("auto")
-    names["wait"](0.3)
+    until_more_than(names, window, 1000)
     names["stop"]()
     assert not window.instrument.running
     times, volts = names["data"]("A: sine")
@@ -97,9 +106,9 @@ def test_a_capture_end_to_end(names, window):
     assert np.all(np.diff(times) > 0)
 
 
-def test_data_by_the_chosen_instruments_own_name(names):
+def test_data_by_the_chosen_instruments_own_name(names, window):
     names["run"]("auto")
-    names["wait"](0.1)
+    until_more_than(names, window, 0)
     names["stop"]()
     _times, logic = names["data"]("D0")
     assert logic.dtype == np.uint8 and set(np.unique(logic)) <= {0, 1}
@@ -186,23 +195,16 @@ def test_run_knows_only_the_run_buttons(names):
 
 def test_exports(names, window, tmp_path):
     names["run"]("auto")
-    # Until something is held, however busy the computer: a tenth of a second
-    # was once not enough for anything to arrive, and there was nothing to export.
-    deadline = time.monotonic() + 10
-    while not window.capture.stored() and time.monotonic() < deadline:
-        names["wait"](0.05)
+    until_more_than(names, window, 0)
     names["wait"](0.1)
     names["stop"]()
-    assert window.capture.stored(), "the demo sent nothing in ten seconds"
     assert names["export_csv"](tmp_path / "a.csv") == [tmp_path / "a.csv"]
     assert names["export_png"](tmp_path / "a.png") and (tmp_path / "a.png").exists()
 
 
 def test_wait_keeps_the_window_going(names, window):
     names["run"]("auto")
-    before = window.capture.stored()
-    names["wait"](0.2)
-    assert window.capture.stored() > before, "samples kept arriving"
+    until_more_than(names, window, window.capture.stored())
     names["stop"]()
 
 
