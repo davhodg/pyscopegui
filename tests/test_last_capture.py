@@ -7,6 +7,7 @@ import time
 
 import pytest
 from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QApplication
 
 from pyscopegui.core import last_capture
 from pyscopegui.ui.progress import CancelledError
@@ -14,6 +15,10 @@ from pyscopegui.ui.progress import CancelledError
 
 def ran(window, seconds=0.2):
     """The demo run, with a fifth of a second of it held, and stopped."""
+    # This window looks for a last capture once it is up, as any does. Before it
+    # keeps one of its own: left waiting, it can look after that instead, and
+    # take what the next window is to find.
+    QApplication.processEvents()
     window.set_mode("auto")
     window.instrument._started -= seconds
     window.instrument._tick()
